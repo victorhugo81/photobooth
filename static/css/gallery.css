@@ -1,276 +1,272 @@
 /* ── Event theme variable overrides ─────────────────────────────────────── */
+/* All themes use light cardstock-style paper backgrounds with a fine grain
+   texture (two small radial-gradient dot layers), themed "sticker" washes in
+   the corners, and a soft vignette toward the edges for a scrapbook-page feel. */
 
-/* Christmas — candy-cane diagonal stripes, red glow corners */
+/* Christmas — cream cardstock, holly-green & cranberry corners */
 body.event-christmas {
-  --bg:      #fef0f0;
-  --bg2:     #f8d0d0;
-  --text:    #1a0505;
-  --accent:  #c01010;
-  --gold:    #1e7a1e;
-  --border:  #d08080;
-  --muted:   #8a4040;
-  --paper:   #fff5f5;
-  --shadow:  rgba(100, 0, 0, 0.25);
-  background-color: #fef0f0;
+  --bg:      #fdf6ee;
+  --bg2:     #f6e4d2;
+  --text:    #2e1810;
+  --accent:  #b3261e;
+  --gold:    #2f6b3a;
+  --border:  #e3c4ad;
+  --muted:   #8a5a44;
+  --paper:   #fffaf2;
+  --shadow:  rgba(70, 35, 15, 0.18);
+  background-color: #fdf6ee;
   background-image:
-    repeating-linear-gradient(
-      -45deg,
-      transparent           0px, transparent           14px,
-      rgba(192, 16, 16, 0.13) 14px, rgba(192, 16, 16, 0.13) 20px
-    ),
+    radial-gradient(rgba(70,40,20,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(70,40,20,0.035) 0.5px, transparent 0.6px),
     repeating-linear-gradient(
       45deg,
-      transparent           0px, transparent           14px,
-      rgba(30, 122, 30, 0.10) 14px, rgba(30, 122, 30, 0.10) 20px
+      transparent 0px, transparent 26px,
+      rgba(179,38,30,0.05) 26px, rgba(179,38,30,0.05) 28px
     ),
-    radial-gradient(ellipse at 0%   0%,   rgba(192,16,16,0.18) 0%, transparent 40%),
-    radial-gradient(ellipse at 100% 0%,   rgba(30,122,30,0.18) 0%, transparent 40%),
-    radial-gradient(ellipse at 50%  100%, rgba(192,16,16,0.12) 0%, transparent 45%);
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0px, transparent 26px,
+      rgba(47,107,58,0.05) 26px, rgba(47,107,58,0.05) 28px
+    ),
+    radial-gradient(ellipse at 8%   8%,  rgba(47,107,58,0.16) 0%, transparent 30%),
+    radial-gradient(ellipse at 92%  92%, rgba(179,38,30,0.14) 0%, transparent 30%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(70,35,15,0.05) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    auto, auto,
+    auto, auto, auto;
 }
 
-/* Birthday — bold multi-colour confetti stripes */
+/* Birthday — blush cardstock, scattered confetti dots */
 body.event-birthday {
-  --bg:      #fdf0ff;
-  --bg2:     #f0c8f8;
-  --text:    #1a0520;
-  --accent:  #c01880;
-  --gold:    #e08000;
-  --border:  #e098d0;
-  --muted:   #9a4888;
-  --paper:   #fffaff;
-  --shadow:  rgba(100, 0, 80, 0.25);
-  background-color: #fdf0ff;
+  --bg:      #fdf7f1;
+  --bg2:     #f7e6d6;
+  --text:    #2e1722;
+  --accent:  #c0185f;
+  --gold:    #d98a00;
+  --border:  #ecd0ba;
+  --muted:   #9a6048;
+  --paper:   #fffbf6;
+  --shadow:  rgba(90, 30, 50, 0.16);
+  background-color: #fdf7f1;
   background-image:
-    repeating-linear-gradient(
-      30deg,
-      rgba(220, 30, 120, 0.12) 0px, rgba(220, 30, 120, 0.12)  7px,
-      transparent               7px, transparent               30px
-    ),
-    repeating-linear-gradient(
-      -50deg,
-      rgba(230, 140,  10, 0.12) 0px, rgba(230, 140, 10, 0.12)  7px,
-      transparent                7px, transparent               34px
-    ),
-    repeating-linear-gradient(
-      80deg,
-      rgba(60, 180, 100, 0.10) 0px, rgba(60, 180, 100, 0.10)  5px,
-      transparent               5px, transparent               28px
-    ),
-    repeating-linear-gradient(
-      -20deg,
-      rgba(80, 120, 230, 0.10) 0px, rgba(80, 120, 230, 0.10)  5px,
-      transparent               5px, transparent               32px
-    ),
-    radial-gradient(ellipse at 50% 0%, rgba(230,140,10,0.15) 0%, transparent 55%);
+    radial-gradient(rgba(90,50,30,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(90,50,30,0.035) 0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(192,24,95,0.18)  1.5px, transparent 1.5px),
+    radial-gradient(circle, rgba(217,138,0,0.16)  1.5px, transparent 1.5px),
+    radial-gradient(circle, rgba(60,150,110,0.14) 1.5px, transparent 1.5px),
+    radial-gradient(ellipse at 50% 0%, rgba(217,138,0,0.14) 0%, transparent 50%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(80,40,20,0.05) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    34px 34px, 46px 46px, 40px 40px,
+    auto, auto;
+  background-position:
+    0 0, 2px 4px,
+    0 0, 12px 18px, 24px 6px,
+    0 0, 0 0;
 }
 
-/* Graduation — navy & gold academic grid with bold top banner */
+/* Graduation — parchment cardstock, navy ruled lines & gold/navy corners */
 body.event-graduation {
-  --bg:      #e8eef8;
-  --bg2:     #c8d4ec;
-  --text:    #080e20;
-  --accent:  #0e2860;
-  --gold:    #c89a00;
-  --border:  #7090c0;
-  --muted:   #4860a0;
-  --paper:   #f4f8ff;
-  --shadow:  rgba(8, 20, 80, 0.28);
-  background-color: #e8eef8;
+  --bg:      #f7f1e3;
+  --bg2:     #ebdec3;
+  --text:    #161208;
+  --accent:  #1e3a6e;
+  --gold:    #b8860b;
+  --border:  #d9c6a0;
+  --muted:   #7c6a44;
+  --paper:   #fffcf3;
+  --shadow:  rgba(40, 30, 10, 0.18);
+  background-color: #f7f1e3;
   background-image:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0px, transparent 48px,
-      rgba(14,40,96,0.09) 48px, rgba(14,40,96,0.09) 50px
-    ),
+    radial-gradient(rgba(60,45,15,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(60,45,15,0.035) 0.5px, transparent 0.6px),
     repeating-linear-gradient(
       0deg,
-      transparent 0px, transparent 48px,
-      rgba(200,154,0,0.09) 48px, rgba(200,154,0,0.09) 50px
+      transparent 0px, transparent 30px,
+      rgba(30,58,110,0.05) 30px, rgba(30,58,110,0.05) 31px
     ),
-    linear-gradient(180deg,
-      rgba(14,40,96,0.22) 0%,
-      rgba(14,40,96,0.06) 18%,
-      transparent 35%
-    ),
-    radial-gradient(ellipse at 100% 100%, rgba(200,154,0,0.18) 0%, transparent 45%),
-    radial-gradient(ellipse at 0%   100%, rgba(14, 40,96,0.12) 0%, transparent 40%);
+    radial-gradient(ellipse at 100% 0%,   rgba(184,134,11,0.16) 0%, transparent 40%),
+    radial-gradient(ellipse at 0%   100%, rgba(30,58,110,0.12)  0%, transparent 40%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(40,30,10,0.05) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    auto,
+    auto, auto, auto;
 }
 
-/* Wedding — blush & gold with a soft diamond lattice */
+/* Wedding — ivory cardstock, blush lace lattice & gold sequin dots */
 body.event-wedding {
-  --bg:      #fdf4f8;
-  --bg2:     #f0d0e4;
-  --text:    #1a0818;
-  --accent:  #8c2060;
-  --gold:    #c8882a;
-  --border:  #e0b0cc;
-  --muted:   #a06080;
-  --paper:   #fffaff;
-  --shadow:  rgba(80, 10, 60, 0.25);
-  background-color: #fdf4f8;
+  --bg:      #fdf8f5;
+  --bg2:     #f6e6ec;
+  --text:    #2e1a24;
+  --accent:  #a8447a;
+  --gold:    #c8952a;
+  --border:  #eed4e0;
+  --muted:   #a6788c;
+  --paper:   #fffdfb;
+  --shadow:  rgba(80, 30, 60, 0.14);
+  background-color: #fdf8f5;
   background-image:
+    radial-gradient(rgba(90,50,60,0.045) 0.5px, transparent 0.6px),
+    radial-gradient(rgba(90,50,60,0.03)  0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(200,149,42,0.14) 1px, transparent 1px),
     repeating-linear-gradient(
       45deg,
-      transparent 0px, transparent 18px,
-      rgba(200,136,42,0.12) 18px, rgba(200,136,42,0.12) 20px
+      transparent 0px, transparent 22px,
+      rgba(168,68,122,0.05) 22px, rgba(168,68,122,0.05) 23px
     ),
     repeating-linear-gradient(
       -45deg,
-      transparent 0px, transparent 18px,
-      rgba(140,32,96,0.09) 18px, rgba(140,32,96,0.09) 20px
+      transparent 0px, transparent 22px,
+      rgba(168,68,122,0.05) 22px, rgba(168,68,122,0.05) 23px
     ),
-    radial-gradient(ellipse at 50%   0%,   rgba(200,136,42,0.20) 0%, transparent 45%),
-    radial-gradient(ellipse at 0%   100%,  rgba(140,32,96,0.14) 0%, transparent 40%),
-    radial-gradient(ellipse at 100% 100%,  rgba(200,136,42,0.14) 0%, transparent 40%);
+    radial-gradient(ellipse at 50% 0%, rgba(200,149,42,0.14) 0%, transparent 45%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(80,30,60,0.04) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    24px 24px,
+    auto, auto,
+    auto, auto;
 }
 
-/* Girl's Birthday — hot pink, lilac, sparkle dots */
+/* Girl's Birthday — pink cardstock, hot-pink & lilac sparkle dots */
 body.event-girls_birthday {
-  --bg:      #fff0f8;
-  --bg2:     #f8c8e8;
-  --text:    #1a0415;
-  --accent:  #d01878;
-  --gold:    #c060c0;
-  --border:  #f0a0d0;
-  --muted:   #a04080;
-  --paper:   #fffaff;
-  --shadow:  rgba(180, 0, 100, 0.22);
-  background-color: #fff0f8;
+  --bg:      #fdf2f7;
+  --bg2:     #f9dbe9;
+  --text:    #2e1018;
+  --accent:  #d6347e;
+  --gold:    #b85cc0;
+  --border:  #f3bdda;
+  --muted:   #a85c80;
+  --paper:   #fffbfd;
+  --shadow:  rgba(120, 20, 70, 0.16);
+  background-color: #fdf2f7;
   background-image:
-    radial-gradient(circle, rgba(220,30,130,0.20) 2px, transparent 2px),
-    radial-gradient(circle, rgba(200,80,200,0.15) 2px, transparent 2px),
-    repeating-linear-gradient(
-      60deg,
-      rgba(220, 30, 130, 0.08) 0px, rgba(220, 30, 130, 0.08)  5px,
-      transparent               5px, transparent               38px
-    ),
-    repeating-linear-gradient(
-      -60deg,
-      rgba(200, 80, 200, 0.07) 0px, rgba(200, 80, 200, 0.07)  5px,
-      transparent               5px, transparent               38px
-    ),
-    radial-gradient(ellipse at 50%   0%, rgba(220,30,130,0.18) 0%, transparent 50%),
-    radial-gradient(ellipse at 0%  100%, rgba(200,80,200,0.15) 0%, transparent 45%),
-    radial-gradient(ellipse at 100% 100%, rgba(220,30,130,0.12) 0%, transparent 40%);
-  background-size: 28px 28px, 42px 42px, auto, auto, auto, auto, auto;
+    radial-gradient(rgba(110,30,60,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(110,30,60,0.035) 0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(214,52,126,0.18) 1.5px, transparent 1.5px),
+    radial-gradient(circle, rgba(184,92,192,0.15) 1.5px, transparent 1.5px),
+    radial-gradient(ellipse at 50% 0%,   rgba(214,52,126,0.14) 0%, transparent 50%),
+    radial-gradient(ellipse at 0%  100%, rgba(184,92,192,0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(120,20,70,0.04) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    26px 26px, 38px 38px,
+    auto, auto, auto;
 }
 
-/* Boy's Birthday — bold blue, star bursts */
+/* Boy's Birthday — sky-blue cardstock, blue & amber star dots */
 body.event-boys_birthday {
-  --bg:      #f0f4ff;
-  --bg2:     #c8d8f8;
-  --text:    #040c20;
-  --accent:  #1050c0;
+  --bg:      #f2f6fd;
+  --bg2:     #ddeaf9;
+  --text:    #0c1a30;
+  --accent:  #1a5cc8;
   --gold:    #e08800;
-  --border:  #90b0e8;
-  --muted:   #4060a0;
-  --paper:   #f8faff;
-  --shadow:  rgba(10, 30, 120, 0.25);
-  background-color: #f0f4ff;
+  --border:  #bcd6f4;
+  --muted:   #5c7ca8;
+  --paper:   #fafdff;
+  --shadow:  rgba(10, 40, 100, 0.14);
+  background-color: #f2f6fd;
   background-image:
-    radial-gradient(circle, rgba(20,80,210,0.22) 2px, transparent 2px),
-    radial-gradient(circle, rgba(224,136,0,0.18) 2px, transparent 2px),
-    repeating-linear-gradient(
-      0deg,
-      transparent 0px, transparent 30px,
-      rgba(20,80,210,0.08) 30px, rgba(20,80,210,0.08) 32px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0px, transparent 30px,
-      rgba(224,136,0,0.07) 30px, rgba(224,136,0,0.07) 32px
-    ),
-    linear-gradient(180deg,
-      rgba(20,80,210,0.18) 0%,
-      rgba(20,80,210,0.04) 20%,
-      transparent 40%
-    ),
-    radial-gradient(ellipse at 100% 0%,   rgba(224,136,0,0.20) 0%, transparent 40%),
-    radial-gradient(ellipse at 0%   100%, rgba(20,80,210,0.15) 0%, transparent 45%);
-  background-size: 24px 24px, 40px 40px, auto, auto, auto, auto, auto;
+    radial-gradient(rgba(20,40,90,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(20,40,90,0.035) 0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(26,92,200,0.16)  1.5px, transparent 1.5px),
+    radial-gradient(circle, rgba(224,136,0,0.14)  1.5px, transparent 1.5px),
+    radial-gradient(ellipse at 100% 0%,   rgba(224,136,0,0.14) 0%, transparent 45%),
+    radial-gradient(ellipse at 0%   100%, rgba(26,92,200,0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(10,30,80,0.04) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    24px 24px, 36px 36px,
+    auto, auto, auto;
 }
 
-/* New Year's — black & gold, champagne bubbles, fireworks glow */
+/* New Year's — champagne cardstock, gold confetti & ink-spark flecks */
 body.event-new_years {
-  --bg:      #0a0a14;
-  --bg2:     #1c1c30;
-  --text:    #f8f0c0;
-  --accent:  #d4a800;
-  --gold:    #f0d060;
-  --border:  #60540a;
-  --muted:   #a09020;
-  --paper:   #14141e;
-  --shadow:  rgba(212, 168, 0, 0.30);
-  background-color: #0a0a14;
+  --bg:      #fdf8ec;
+  --bg2:     #f3e6c4;
+  --text:    #211a06;
+  --accent:  #1a1410;
+  --gold:    #c89a00;
+  --border:  #ecd9a2;
+  --muted:   #8c763a;
+  --paper:   #fffdf6;
+  --shadow:  rgba(60, 45, 0, 0.16);
+  background-color: #fdf8ec;
   background-image:
-    radial-gradient(circle, rgba(212,168,0,0.35) 1px, transparent 1px),
-    radial-gradient(circle, rgba(240,208,96,0.20) 1px, transparent 1px),
-    radial-gradient(circle, rgba(255,255,255,0.10) 1px, transparent 1px),
-    radial-gradient(ellipse at 50%  0%,   rgba(212,168,0,0.30) 0%, transparent 45%),
-    radial-gradient(ellipse at 20%  80%,  rgba(212,168,0,0.18) 0%, transparent 35%),
-    radial-gradient(ellipse at 80%  80%,  rgba(240,208,96,0.18) 0%, transparent 35%),
-    radial-gradient(ellipse at 50%  50%,  rgba(212,168,0,0.06) 0%, transparent 70%);
-  background-size: 22px 22px, 38px 38px, 56px 56px, auto, auto, auto, auto;
+    radial-gradient(rgba(70,55,10,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(70,55,10,0.035) 0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(200,154,0,0.22) 1px, transparent 1px),
+    radial-gradient(circle, rgba(26,20,16,0.10)  1px, transparent 1px),
+    radial-gradient(ellipse at 50% 0%,   rgba(200,154,0,0.16) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 100%, rgba(26,20,16,0.08)  0%, transparent 45%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(60,45,0,0.05) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    22px 22px, 34px 34px,
+    auto, auto, auto;
 }
 
-/* Halloween — black & orange, cobweb lines, pumpkin glow */
+/* Halloween — pumpkin-cream cardstock, plum cobwebs & warm glow */
 body.event-halloween {
-  --bg:      #0e0800;
-  --bg2:     #1e1200;
-  --text:    #f8e8c0;
+  --bg:      #fdf2e2;
+  --bg2:     #f6dfba;
+  --text:    #2a1606;
   --accent:  #c84800;
-  --gold:    #e07800;
-  --border:  #603200;
-  --muted:   #986030;
-  --paper:   #160e00;
-  --shadow:  rgba(200, 72, 0, 0.35);
-  background-color: #0e0800;
+  --gold:    #6a3a8a;
+  --border:  #f0c898;
+  --muted:   #a06830;
+  --paper:   #fffaf0;
+  --shadow:  rgba(90, 45, 0, 0.18);
+  background-color: #fdf2e2;
   background-image:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0px, transparent 44px,
-      rgba(200,72,0,0.12) 44px, rgba(200,72,0,0.12) 46px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0px, transparent 44px,
-      rgba(200,72,0,0.08) 44px, rgba(200,72,0,0.08) 46px
-    ),
+    radial-gradient(rgba(90,45,10,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(90,45,10,0.035) 0.5px, transparent 0.6px),
     repeating-linear-gradient(
       45deg,
-      transparent 0px, transparent 22px,
-      rgba(200,72,0,0.06) 22px, rgba(200,72,0,0.06) 23px
+      transparent 0px, transparent 24px,
+      rgba(106,58,138,0.045) 24px, rgba(106,58,138,0.045) 25px
     ),
     repeating-linear-gradient(
       -45deg,
-      transparent 0px, transparent 22px,
-      rgba(200,72,0,0.06) 22px, rgba(200,72,0,0.06) 23px
+      transparent 0px, transparent 24px,
+      rgba(106,58,138,0.045) 24px, rgba(106,58,138,0.045) 25px
     ),
-    radial-gradient(ellipse at 50%  100%, rgba(200,72,0,0.40)  0%, transparent 50%),
-    radial-gradient(ellipse at 0%   0%,   rgba(80,0,120,0.25)  0%, transparent 45%),
-    radial-gradient(ellipse at 100% 0%,   rgba(80,0,120,0.20)  0%, transparent 40%);
+    radial-gradient(ellipse at 50% 100%, rgba(200,72,0,0.18)  0%, transparent 45%),
+    radial-gradient(ellipse at 0%   0%,  rgba(106,58,138,0.14) 0%, transparent 40%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(90,45,0,0.05) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    auto, auto,
+    auto, auto, auto;
 }
 
-/* 4th of July — navy, red, gold fireworks */
+/* 4th of July — sky-blue cardstock, red/navy stars & bunting wash */
 body.event-fourth_of_july {
-  --bg:      #0a1628;
-  --bg2:     #162040;
-  --text:    #f0f4ff;
-  --accent:  #0010f7;
-  --gold:    #f0c000;
-  --border:  #1e3a6e;
-  --muted:   #6080b0;
-  --paper:   #0e1e38;
-  --shadow:  rgba(200, 32, 0, 0.30);
-  background-color: #0a1628;
+  --bg:      #f3f7ff;
+  --bg2:     #dde9fb;
+  --text:    #0a1830;
+  --accent:  #c8102e;
+  --gold:    #002868;
+  --border:  #bcd4f4;
+  --muted:   #4a6a9c;
+  --paper:   #fbfdff;
+  --shadow:  rgba(10, 30, 80, 0.14);
+  background-color: #f3f7ff;
   background-image:
-    radial-gradient(circle, rgba(240,192,0,0.28) 1px, transparent 1px),
-    radial-gradient(circle, rgba(255,255,255,0.14) 1px, transparent 1px),
-    radial-gradient(ellipse at 50%   0%,  rgba(204,34,0,0.40)  0%, transparent 50%),
-    radial-gradient(ellipse at 0%   50%,  rgba(204,34,0,0.20)  0%, transparent 40%),
-    radial-gradient(ellipse at 100% 50%,  rgba(240,192,0,0.22) 0%, transparent 40%),
-    radial-gradient(ellipse at 50% 100%,  rgba(204,34,0,0.28)  0%, transparent 45%);
-  background-size: 28px 28px, 48px 48px, auto, auto, auto, auto;
+    radial-gradient(rgba(10,30,70,0.05)  0.5px, transparent 0.6px),
+    radial-gradient(rgba(10,30,70,0.035) 0.5px, transparent 0.6px),
+    radial-gradient(circle, rgba(0,40,104,0.16)  1.5px, transparent 1.5px),
+    radial-gradient(circle, rgba(200,16,46,0.14) 1.5px, transparent 1.5px),
+    radial-gradient(ellipse at 50% 0%,   rgba(200,16,46,0.14) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 100%, rgba(0,40,104,0.12)  0%, transparent 45%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(10,30,80,0.04) 100%);
+  background-size:
+    3px 3px, 7px 7px,
+    26px 26px, 38px 38px,
+    auto, auto, auto;
 }
 
 /* ── Festive gallery title ── */
