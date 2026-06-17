@@ -1,6 +1,7 @@
 const captureBtn      = document.getElementById('capture-btn');
 const countdownEl     = document.getElementById('countdown-overlay');
 const countdownNum    = document.getElementById('countdown-number');
+const countdownLabel  = document.getElementById('countdown-label');
 const qrOverlay       = document.getElementById('qr-overlay');
 const qrImg           = document.getElementById('qr-img');
 const qrProcessing    = document.getElementById('qr-processing');
@@ -54,8 +55,13 @@ async function startCapture() {
   captureBtn.disabled = true;
   errorMsg.style.display = 'none';
 
+  // Enter fullscreen so the user sees themselves clearly during countdown
+  try { await document.documentElement.requestFullscreen(); } catch (_) {}
+
+  document.body.classList.add('counting-down');
   countdownEl.style.display = 'flex';
-  for (let i = 3; i >= 1; i--) {
+  for (let i = 5; i >= 1; i--) {
+    countdownLabel.textContent = i === 1 ? 'SMILE!' : 'GET READY';
     countdownNum.textContent = i;
     countdownNum.style.animation = 'none';
     countdownNum.offsetHeight;
@@ -63,6 +69,7 @@ async function startCapture() {
     await sleep(1000);
   }
   countdownEl.style.display = 'none';
+  document.body.classList.remove('counting-down');
 
   showProcessing();
 
@@ -130,6 +137,7 @@ function showResult(data) {
 
 function resetToPreview() {
   if (qrResetInterval) { clearInterval(qrResetInterval); qrResetInterval = null; }
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
   qrOverlay.style.display = 'none';
   qrImg.src = '';
   qrImg.classList.remove('photo-mode');
