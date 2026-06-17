@@ -21,7 +21,7 @@ from backgrounds import (
     delete_background, get_dominant_color, rembg_available, save_background,
 )
 from themes import apply_theme, theme_list
-from uploader import download_data_file, update_photos_json, upload_bytes_to_r2, upload_data_file, upload_photo
+from uploader import delete_from_r2, download_data_file, update_photos_json, upload_bytes_to_r2, upload_data_file, upload_photo
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -47,7 +47,9 @@ _VALID_EVENTS = {
 
 _VALID_UI_THEMES = {"dark", "white", "luxury", "black-rose"}
 
-_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "photos.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json")
+_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json")
+# photos.json is intentionally excluded — it's rebuilt via /api/rebuild-photos-json
+# rather than blindly restored from R2, which could re-introduce deleted entries.
 
 
 def _data_dir(app: Flask) -> Path:
@@ -77,6 +79,82 @@ def _restore_data_from_r2(app: Flask) -> None:
                 logger.info("Restored %s from R2", filename)
         except Exception:
             logger.warning("Could not restore %s from R2", filename, exc_info=True)
+
+
+def _rebuild_photos_json(app: Flask) -> list:
+    """Rebuild photos.json from all event_photos/*.json files, write locally, and sync to R2."""
+    event_photos_dir = _data_dir(app) / "event_photos"
+    seen: set[str] = set()
+    keys: list[str] = []
+    for f in sorted(event_photos_dir.glob("*.json")):
+        try:
+            data = json.loads(f.read_text())
+            for key in data.get("photos", []):
+                if key not in seen:
+                    seen.add(key)
+                    keys.append(key)
+        except Exception:
+            logger.warning("Could not read %s while rebuilding photos.json", f)
+    keys.sort(reverse=True)
+    body = json.dumps(keys, indent=2)
+    (_data_dir(app) / "photos.json").write_text(body)
+    logger.info("photos.json rebuilt from event_photos — %d entries", len(keys))
+    if os.environ.get("R2_ACCOUNT_ID"):
+        try:
+            upload_bytes_to_r2("data/photos.json", body.encode(), "application/json")
+        except Exception:
+            logger.warning("Failed to sync photos.json to R2", exc_info=True)
+    return keys
+
+
+def _delete_photo_files(app: Flask, filename: str) -> None:
+    """Remove a photo from SQLite, local disk, and R2. Does not touch event indexes."""
+    with _Session() as session:
+        photo = session.query(Photo).filter_by(filename=filename).first()
+        if photo:
+            session.delete(photo)
+            session.commit()
+
+    local_path = Path(app.root_path) / "templates" / "photos" / filename
+    if local_path.exists():
+        local_path.unlink()
+        try:
+            local_path.parent.rmdir()  # remove date dir if now empty
+        except OSError:
+            pass
+
+    if os.environ.get("R2_ACCOUNT_ID"):
+        try:
+            delete_from_r2(filename)
+        except Exception:
+            logger.warning("Failed to delete %s from R2", filename, exc_info=True)
+
+
+def _delete_photo(app: Flask, filename: str) -> None:
+    """Full delete: files + all event_photos indexes + photos.json rebuild."""
+    _delete_photo_files(app, filename)
+
+    event_photos_dir = _data_dir(app) / "event_photos"
+    for f in event_photos_dir.glob("*.json"):
+        try:
+            data = json.loads(f.read_text())
+            if filename in data.get("photos", []):
+                data["photos"] = [p for p in data["photos"] if p != filename]
+                content = json.dumps(data)
+                f.write_text(content)
+                if os.environ.get("R2_ACCOUNT_ID"):
+                    try:
+                        upload_bytes_to_r2(
+                            f"data/event_photos/{f.stem}.json",
+                            content.encode(),
+                            "application/json",
+                        )
+                    except Exception:
+                        logger.warning("Failed to sync event_photos after delete", exc_info=True)
+        except Exception:
+            logger.warning("Could not update %s while deleting photo", f, exc_info=True)
+
+    _rebuild_photos_json(app)
 
 
 def _get_event(app: Flask) -> str:
@@ -241,6 +319,9 @@ def create_app() -> Flask:
 
     # Restore settings from R2 so they survive Pi reboots / redeployments
     _restore_data_from_r2(app)
+
+    # Rebuild photos.json from event_photos files (authoritative source)
+    _rebuild_photos_json(app)
 
     # SQLite via plain SQLAlchemy (works inside and outside request context)
     global _Session
@@ -456,8 +537,37 @@ def create_app() -> Flask:
             return jsonify({"error": "Not found"}), 404
         if target.get("active"):
             return jsonify({"error": "Deactivate the event before deleting it"}), 400
+
+        # Delete all photos belonging to this event
+        ep_data = _get_event_photos_data(app, event_id)
+        for photo_key in ep_data.get("photos", []):
+            try:
+                _delete_photo_files(app, photo_key)
+            except Exception:
+                logger.warning("Failed to delete photo %s for event %s", photo_key, event_id, exc_info=True)
+
+        # Remove the event_photos index file
+        ep_path = _event_photos_path(app, event_id)
+        if ep_path.exists():
+            ep_path.unlink()
+        if os.environ.get("R2_ACCOUNT_ID"):
+            try:
+                delete_from_r2(f"data/event_photos/{event_id}.json")
+            except Exception:
+                pass
+
         _save_events(app, [e for e in events if e["id"] != event_id])
+        _rebuild_photos_json(app)
         return jsonify({"ok": True})
+
+    @app.route("/api/photos/<path:filename>", methods=["DELETE"])
+    def delete_photo_route(filename):
+        try:
+            _delete_photo(app, filename)
+            return jsonify({"ok": True})
+        except Exception as exc:
+            logger.exception("Failed to delete photo %s", filename)
+            return jsonify({"error": str(exc)}), 500
 
     @app.route("/admin/backfill-event-photos", methods=["POST"])
     def backfill_event_photos():
@@ -706,6 +816,15 @@ def create_app() -> Flask:
                 session.commit()
 
         return jsonify({"uploaded": uploaded, "failed": failed})
+
+    @app.route("/api/rebuild-photos-json", methods=["POST"])
+    def rebuild_photos_json_route():
+        try:
+            keys = _rebuild_photos_json(app)
+            return jsonify({"count": len(keys)})
+        except Exception as exc:
+            logger.exception("Failed to rebuild photos.json")
+            return jsonify({"error": str(exc)}), 500
 
     @app.route("/api/removal-mode", methods=["GET"])
     def get_removal_mode_route():

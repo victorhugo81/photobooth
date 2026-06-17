@@ -55,9 +55,34 @@
     {% if share_url %}
     <a href="{{ share_url }}" target="_blank" rel="noopener" class="page-btn">Share ↗</a>
     {% endif %}
+    <button class="page-btn" id="delete-btn" onclick="deletePhoto()" style="color:#8b1a1a;border-color:#c04040;">&#x2715; Delete</button>
   </div>
 
 </div>
+
+<script>
+async function deletePhoto() {
+  if (!confirm('Delete this photo? This cannot be undone.')) return;
+  const btn = document.getElementById('delete-btn');
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  try {
+    const resp = await fetch('/api/photos/{{ photo.filename }}', { method: 'DELETE' });
+    if (resp.ok) {
+      window.location.href = '/gallery';
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert(data.error || 'Delete failed');
+      btn.disabled = false;
+      btn.textContent = '✕ Delete';
+    }
+  } catch (e) {
+    alert('Network error');
+    btn.disabled = false;
+    btn.textContent = '✕ Delete';
+  }
+}
+</script>
 
 </body>
 </html>

@@ -54,6 +54,13 @@ def _s3_client():
     )
 
 
+def delete_from_r2(key: str) -> None:
+    """Delete a single object from R2."""
+    bucket = os.environ["R2_BUCKET_NAME"]
+    _s3_client().delete_object(Bucket=bucket, Key=key)
+    logger.info("Deleted from R2: %s", key)
+
+
 def upload_bytes_to_r2(key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
     """Upload raw bytes to R2 at the given key."""
     bucket = os.environ["R2_BUCKET_NAME"]
@@ -85,6 +92,42 @@ def upload_photo(local_path: str, r2_key: str) -> str:
     except (BotoCoreError, ClientError) as exc:
         logger.exception("R2 upload failed for %s", r2_key)
         raise RuntimeError(f"Upload failed: {exc}") from exc
+
+
+def rebuild_photos_json(local_path: str | None = None) -> list:
+    """List every JPEG in the R2 bucket, rebuild photos.json from that, and
+    write it back to R2 (and optionally to *local_path*)."""
+    bucket = os.environ["R2_BUCKET_NAME"]
+    client = _s3_client()
+
+    keys: list[str] = []
+    paginator = client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=bucket):
+        for obj in page.get("Contents", []):
+            key = obj["Key"]
+            if key.endswith(".jpg") and not key.startswith("data/"):
+                keys.append(key)
+
+    keys.sort(reverse=True)  # newest-first (ISO prefix sorts lexicographically)
+
+    body = json.dumps(keys, indent=2).encode("utf-8")
+    client.put_object(
+        Bucket=bucket,
+        Key=_PHOTOS_JSON_KEY,
+        Body=body,
+        ContentType="application/json",
+        CacheControl="no-cache, no-store",
+    )
+    logger.info("Rebuilt photos.json — %d entries", len(keys))
+
+    if local_path:
+        try:
+            import pathlib
+            pathlib.Path(local_path).write_bytes(body)
+        except Exception:
+            logger.warning("Failed to write local photos.json", exc_info=True)
+
+    return keys
 
 
 def update_photos_json(filename: str, local_path: str | None = None) -> None:

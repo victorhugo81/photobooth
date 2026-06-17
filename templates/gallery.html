@@ -52,11 +52,11 @@
   {% if photos %}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 g-xl-4 gallery-grid">
     {% for photo in photos %}
-    <div class="col">
-      <a class="photo-card"
-         href="/photo/{{ photo.filename }}">
+    <div class="col" data-filename="{{ photo.filename }}">
+      <a class="photo-card" href="/photo/{{ photo.filename }}">
         <img src="{{ photo.r2_url }}" alt="{{ photo.filename }}" loading="lazy" decoding="async">
       </a>
+      <button class="photo-delete-btn" title="Delete photo" onclick="deletePhoto(this)">&#x2715;</button>
     </div>
     {% endfor %}
   </div>
@@ -86,5 +86,26 @@
 
 </div>
 
+<script>
+async function deletePhoto(btn) {
+  const col = btn.closest('.col');
+  const filename = col.dataset.filename;
+  if (!confirm('Delete this photo? This cannot be undone.')) return;
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/api/photos/' + filename, { method: 'DELETE' });
+    if (resp.ok) {
+      col.remove();
+    } else {
+      const data = await resp.json().catch(() => ({}));
+      alert(data.error || 'Delete failed');
+      btn.disabled = false;
+    }
+  } catch (e) {
+    alert('Network error');
+    btn.disabled = false;
+  }
+}
+</script>
 </body>
 </html>

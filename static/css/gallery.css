@@ -334,6 +334,30 @@ body.event-fourth_of_july {
   transition: z-index 0s, opacity 1.2s ease;
 }
 
+/* ── Per-card delete button ── */
+.photo-delete-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 25;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(160, 20, 20, 0.82);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.18s, background 0.15s;
+}
+.col:hover .photo-delete-btn { opacity: 1; }
+.photo-delete-btn:hover { background: rgba(180, 10, 10, 1); }
+
 /* ── Scrapbook photo card ── */
 .photo-card {
   display: block;

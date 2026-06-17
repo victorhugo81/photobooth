@@ -149,6 +149,8 @@ function setOnlineAccessUI(enabled, r2Configured) {
   }
   const bulkBtn = document.getElementById('bulk-upload-btn');
   if (bulkBtn) bulkBtn.disabled = !r2Configured;
+  const rebuildBtn = document.getElementById('rebuild-photos-json-btn');
+  if (rebuildBtn) rebuildBtn.disabled = false;
 }
 
 document.getElementById('online-yes-btn').addEventListener('click', async () => {
@@ -183,6 +185,27 @@ document.getElementById('bulk-upload-btn').addEventListener('click', async () =>
     } else {
       const msg = `Uploaded ${data.uploaded} photo${data.uploaded !== 1 ? 's' : ''}${data.failed ? `, ${data.failed} failed` : ''}`;
       toast(msg, data.failed ? 'error' : 'success');
+    }
+  } catch (_) {
+    toast('Network error', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = original;
+  }
+});
+
+document.getElementById('rebuild-photos-json-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('rebuild-photos-json-btn');
+  const original = btn.textContent.trim();
+  btn.disabled = true;
+  btn.textContent = 'Scanning R2…';
+  try {
+    const resp = await fetch('/api/rebuild-photos-json', { method: 'POST' });
+    const data = await resp.json();
+    if (!resp.ok) {
+      toast(data.error || 'Rebuild failed', 'error');
+    } else {
+      toast(`photos.json rebuilt — ${data.count} photo${data.count !== 1 ? 's' : ''} found in R2`, 'success');
     }
   } catch (_) {
     toast('Network error', 'error');
@@ -534,7 +557,7 @@ async function deactivateEvents() {
 }
 
 async function deleteEvent(id) {
-  if (!confirm('Delete this event? Photos already tagged to it will remain but lose their event association.')) return;
+  if (!confirm('Delete this event and ALL its photos? This cannot be undone.')) return;
   try {
     const resp = await fetch(`/api/events/${id}`, { method: 'DELETE' });
     const data = await resp.json();
