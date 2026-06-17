@@ -798,7 +798,7 @@ def _run_capture(
     active_ev = _get_active_event(app)
     active_event_id: str | None = active_ev["id"] if active_ev else None
 
-    now = datetime.datetime.utcnow()
+    now = datetime.datetime.now()
     date_dir  = now.strftime('%Y-%m-%d')
     filename  = f"photo_{now.strftime('%Y%m%d_%H%M%S')}.jpg"
     r2_key    = f"{date_dir}/{filename}"
