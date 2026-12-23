@@ -15,10 +15,10 @@
 
 <header class="site-header">
   <div class="film-line"></div>
-  <h1 class="site-title">PHOTOBOOTH</h1>
+  <h1 class="site-title" id="site-title" title="Long-press for menu">{{ img_label or 'PHOTOBOOTH' }}</h1>
   <div class="film-line bottom"></div>
 
-  <div class="header-actions">
+  <div class="header-actions" id="header-actions">
     {% if gallery_url %}
     <a href="{{ gallery_url }}" target="_blank" rel="noopener">Gallery</a>
     {% endif %}
@@ -32,22 +32,18 @@
   <div class="row justify-content-center">
     <div class="col-lg-8">
 
-      <div id="video-wrapper">
+      <div id="video-wrapper" title="Tap to take a photo">
         <img id="video-feed" src="/video_feed" alt="Live preview">
       </div>
 
-      <!-- Background picker -->
-      <div class="mt-4 mb-1">
-        <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
-          <button id="bg-modal-btn" class="btn btn-outline-secondary px-4" data-bs-toggle="modal" data-bs-target="#bg-modal">
-            Choose Background
-          </button>
-        </div>
-        <div id="bg-selected-label" class="mt-2 text-center text-muted small">None selected</div>
+      <!-- Background picker: inline thumbnail strip -->
+      <div id="bg-strip-wrap">
+        <div id="bg-strip-label">Background</div>
+        <div id="bg-grid" class="bg-strip" role="listbox" aria-label="Choose background"></div>
       </div>
 
-      <div class="text-center mt-4">
-        <button id="capture-btn" class="btn">TAKE PHOTO</button>
+      <div class="text-center">
+        <button id="capture-btn" class="btn">&#128247; TAKE PHOTO</button>
       </div>
 
       <div id="loading-msg" class="text-center mt-3">
@@ -57,21 +53,6 @@
 
       <div id="error-msg" class="text-center mt-3 text-danger" style="display:none"></div>
 
-    </div>
-  </div>
-</div>
-
-<!-- Background modal -->
-<div class="modal fade" id="bg-modal" tabindex="-1" aria-labelledby="bg-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="bg-modal-title">Choose Background</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <div id="bg-grid" class="picker-grid"></div>
-      </div>
     </div>
   </div>
 </div>

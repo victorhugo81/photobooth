@@ -55,7 +55,7 @@
     {% if share_url %}
     <a href="{{ share_url }}" target="_blank" rel="noopener" class="page-btn">Share ↗</a>
     {% endif %}
-    <button class="page-btn" id="delete-btn" onclick="deletePhoto()" style="color:#8b1a1a;border-color:#c04040;">&#x2715; Delete</button>
+    {% if is_admin %}<button class="page-btn" id="delete-btn" onclick="deletePhoto()" style="color:#8b1a1a;border-color:#c04040;">&#x2715; Delete</button>{% endif %}
   </div>
 
 </div>

@@ -1,3 +1,15 @@
+// Session expired / not logged in → go to the PIN screen
+(function () {
+  const _fetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const resp = await _fetch(...args);
+    if (resp.status === 401) {
+      window.location.href = '/login?next=' + encodeURIComponent(location.pathname);
+    }
+    return resp;
+  };
+})();
+
 const fileInput   = document.getElementById('file-input');
 const uploadZone  = document.getElementById('upload-zone');
 const bgGrid      = document.getElementById('bg-grid');
@@ -417,15 +429,23 @@ const ENV_KEYS = [
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   'R2_BUCKET_NAME', 'R2_PUBLIC_URL', 'SHARE_SITE_URL',
   'PHOTOSLIDE_URL', 'FLASK_ENV', 'FLASK_RUN_HOST', 'FLASK_RUN_PORT',
+  'ADMIN_PIN',
 ];
 
 async function loadEnv() {
   try {
     const resp = await fetch('/api/env');
     const data = await resp.json();
+    const secretSet = data._secret_set || {};
     ENV_KEYS.forEach(k => {
       const el = document.getElementById(`env-${k}`);
-      if (el) el.value = data[k] || '';
+      if (!el) return;
+      el.value = data[k] || '';
+      // Secrets are never sent to the browser — show whether one is saved
+      if (k in secretSet) {
+        el.placeholder = secretSet[k] ? '•••••••• saved — leave blank to keep'
+                                      : (k === 'ADMIN_PIN' ? '4–12 digits' : 'not set');
+      }
     });
   } catch (_) {}
 }
@@ -574,3 +594,44 @@ function copyEventLink(id) {
     prompt('Copy this link:', link);
   }
 }
+
+// ── Sticky section nav: built from the section headings ──────────────────
+(function buildAdminNav() {
+  const container = document.querySelector('.admin-container');
+  if (!container) return;
+  const headings = Array.from(container.querySelectorAll('.section-heading > strong'));
+  if (!headings.length) return;
+  const nav = document.createElement('nav');
+  nav.className = 'admin-nav';
+  nav.setAttribute('aria-label', 'Settings sections');
+  const links = headings.map(h => {
+    const row = h.closest('.d-flex') || h.parentElement;
+    const id  = 'sec-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    row.id = id;
+    row.classList.add('admin-section-anchor');
+    const a = document.createElement('a');
+    a.href = '#' + id;
+    a.textContent = h.textContent.trim();
+    nav.appendChild(a);
+    return { a, row };
+  });
+  container.prepend(nav);
+  // Highlight the section currently in view
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      links.forEach(l => l.a.classList.toggle('active', l.row === e.target));
+    });
+  }, { rootMargin: '-10% 0px -80% 0px' });
+  links.forEach(l => obs.observe(l.row));
+})();
+
+// ── Enter key saves single-field settings (same as clicking Save) ────────
+[['label-input', 'label-save-btn'], ['qr-url-input', 'qr-url-save-btn'],
+ ['event-name-input', 'event-create-btn']].forEach(([inputId, btnId]) => {
+  const input = document.getElementById(inputId);
+  const btn   = document.getElementById(btnId);
+  if (input && btn) input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); btn.click(); }
+  });
+});

@@ -47,9 +47,16 @@ async function init() {
   const slots      = Array.from({ length: 6 }, (_, i) => document.getElementById(`slot-${i}`));
   const photoCount = document.getElementById('photo-count');
 
+  const emptyEl = document.getElementById('live-empty');
+  const gridEl  = document.getElementById('photo-grid');
+
   function updateCount() {
     const n = allPhotos.length;
     if (photoCount) photoCount.textContent = `${n} photo${n !== 1 ? 's' : ''}`;
+    if (emptyEl && gridEl) {
+      emptyEl.hidden = n > 0;
+      gridEl.hidden  = n === 0;
+    }
   }
 
   // Slot 0: always the most recent photo; only redraws on a new capture
@@ -63,10 +70,13 @@ async function init() {
   }
 
   // Slots 1–5: cycle through all photos
+  // With fewer than 6 photos, leave extra slots empty instead of repeating
   function refreshCycle(animate = false) {
-    if (!allPhotos.length) return;
+    const others = allPhotos.length - 1; // photos not shown in slot 0
     for (let i = 0; i < 5; i++) {
-      const photo = allPhotos[(cycleIndex + i) % allPhotos.length];
+      const photo = others >= 5
+        ? allPhotos[(cycleIndex + i) % allPhotos.length]
+        : (i < others ? allPhotos[i + 1] : null);
       setSlot(slots[i + 1], photo, animate);
     }
   }
@@ -74,14 +84,19 @@ async function init() {
   // Initial fill — no animation on first render
   try { allPhotos = await fetchPhotos(); } catch (_) {}
   refreshLatest();
-  cycleIndex = Math.min(1, allPhotos.length - 1);
+  updateCount();
+  cycleIndex = Math.min(1, Math.max(0, allPhotos.length - 1));
   refreshCycle();
 
   // Poll for new captures (slot 0 only)
   async function pollLatest() {
     try {
+      const before = allPhotos.length;
       allPhotos = await fetchPhotos();
       refreshLatest(true);
+      updateCount();
+      // Fill empty slots as soon as new photos arrive while there are < 6
+      if (allPhotos.length !== before && allPhotos.length <= 6) refreshCycle(true);
     } catch (_) {}
     setTimeout(pollLatest, POLL_MS);
   }
@@ -89,7 +104,7 @@ async function init() {
 
   // Advance slideshow every 15 s (slots 1–5)
   setInterval(() => {
-    if (!allPhotos.length) return;
+    if (allPhotos.length <= 6) return; // everything already on screen
     cycleIndex = (cycleIndex + 5) % allPhotos.length;
     refreshCycle(true);
   }, SLIDE_MS);

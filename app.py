@@ -8,9 +8,10 @@ from pathlib import Path
 
 from dotenv import dotenv_values, load_dotenv, set_key
 from PIL import Image as PILImage
-from flask import Flask, Response, jsonify, redirect, render_template, request
+from flask import Flask, Response, jsonify, redirect, render_template, request, session
 from werkzeug.utils import secure_filename
 
+from auth import consume_delete_token, init_auth, is_admin, issue_delete_token, safe_photo_path
 from camera import Camera, mjpeg_generator
 import secrets
 
@@ -37,7 +38,10 @@ _ENV_KEYS = (
     "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY",
     "R2_BUCKET_NAME", "R2_PUBLIC_URL", "SHARE_SITE_URL",
     "PHOTOSLIDE_URL", "FLASK_ENV", "FLASK_RUN_HOST", "FLASK_RUN_PORT",
+    "ADMIN_PIN",
 )
+# Never sent back to the browser; an empty value on save means "keep current"
+_SECRET_ENV_KEYS = {"R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "ADMIN_PIN"}
 
 _VALID_EVENTS = {
     "default", "christmas", "birthday", "graduation", "wedding",
@@ -109,13 +113,16 @@ def _rebuild_photos_json(app: Flask) -> list:
 
 def _delete_photo_files(app: Flask, filename: str) -> None:
     """Remove a photo from SQLite, local disk, and R2. Does not touch event indexes."""
+    local_path = safe_photo_path(Path(app.root_path) / "templates" / "photos", filename)
+    if local_path is None:
+        raise ValueError(f"Invalid photo filename: {filename!r}")
+
     with _Session() as session:
         photo = session.query(Photo).filter_by(filename=filename).first()
         if photo:
             session.delete(photo)
             session.commit()
 
-    local_path = Path(app.root_path) / "templates" / "photos" / filename
     if local_path.exists():
         local_path.unlink()
         try:
@@ -307,6 +314,8 @@ def create_app() -> Flask:
     load_dotenv()
 
     app = Flask(__name__)
+    app.config["UI_THEME_GETTER"] = lambda: _get_ui_theme(app)
+    init_auth(app)
 
     # Ensure runtime directories exist
     photos_dir = Path(app.root_path) / "templates" / "photos"
@@ -339,10 +348,26 @@ def create_app() -> Flask:
     # Routes
     # ------------------------------------------------------------------ #
 
-    @app.route("/")
+    @app.route("/classic")
     def index():
+        """Previous single-page photobooth UI (kept as a fallback)."""
         gallery_url = os.environ.get("PHOTOSLIDE_URL", "")
-        return render_template("index.html", gallery_url=gallery_url, ui_theme=_get_ui_theme(app))
+        try:
+            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
+        except Exception:
+            img_label = "PHOTOBOOTH"
+        return render_template("index.html", gallery_url=gallery_url,
+                               ui_theme=_get_ui_theme(app), img_label=img_label)
+
+    @app.route("/")
+    @app.route("/booth")
+    def booth():
+        """Full-screen guest step flow: start → background → countdown → review → share."""
+        try:
+            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
+        except Exception:
+            img_label = "PHOTOBOOTH"
+        return render_template("booth.html", ui_theme=_get_ui_theme(app), img_label=img_label)
 
     @app.route("/admin")
     def admin():
@@ -483,6 +508,12 @@ def create_app() -> Flask:
     def list_events():
         return jsonify(_get_events(app))
 
+    @app.route("/api/events/active", methods=["GET"])
+    def active_event():
+        """Public: just the active event's id + name (the full list is admin-only)."""
+        ev = _get_active_event(app)
+        return jsonify({"id": ev["id"], "name": ev.get("name", "")} if ev else None)
+
     @app.route("/api/events", methods=["POST"])
     def create_event():
         data = request.get_json(silent=True) or {}
@@ -562,6 +593,13 @@ def create_app() -> Flask:
 
     @app.route("/api/photos/<path:filename>", methods=["DELETE"])
     def delete_photo_route(filename):
+        photos_dir = Path(app.root_path) / "templates" / "photos"
+        if safe_photo_path(photos_dir, filename) is None:
+            return jsonify({"error": "Invalid photo filename"}), 400
+        # Admins may delete anything; guests only the photo they just took (Retake)
+        token = request.args.get("token") or (request.get_json(silent=True) or {}).get("token")
+        if not is_admin() and not consume_delete_token(filename, token):
+            return jsonify({"error": "Not allowed"}), 403
         try:
             _delete_photo(app, filename)
             return jsonify({"ok": True})
@@ -611,7 +649,8 @@ def create_app() -> Flask:
             return jsonify({"error": "A capture is already in progress"}), 409
         try:
             result = _run_capture(app, theme_id, background_id)
-            return jsonify(result)
+            # Single-use token so the guest can Retake (delete) this photo only
+            return jsonify(dict(result, delete_token=issue_delete_token(result["filename"])))
         except Exception as exc:
             logger.exception("Capture failed")
             return jsonify({"error": str(exc)}), 500
@@ -878,17 +917,32 @@ def create_app() -> Flask:
             values = dotenv_values(str(env_path))
         except Exception:
             values = {}
-        return jsonify({k: values.get(k, "") for k in _ENV_KEYS})
+        out = {k: ("" if k in _SECRET_ENV_KEYS else values.get(k, "")) for k in _ENV_KEYS}
+        out["_secret_set"] = {k: bool(values.get(k)) for k in _SECRET_ENV_KEYS}
+        return jsonify(out)
 
     @app.route("/api/env", methods=["POST"])
     def set_env_route():
         data = request.get_json(silent=True) or {}
         env_path = Path(app.root_path) / ".env"
+        new_pin = str(data.get("ADMIN_PIN") or "").strip()
+        if new_pin and not re.fullmatch(r"\d{4,12}", new_pin):
+            return jsonify({"error": "Admin PIN must be 4–12 digits"}), 400
         try:
+            if not env_path.exists():
+                env_path.touch(mode=0o600)
             for key in _ENV_KEYS:
-                if key in data:
-                    set_key(str(env_path), key, data[key])
+                if key not in data:
+                    continue
+                value = str(data[key] or "").strip()
+                if key in _SECRET_ENV_KEYS and not value:
+                    continue  # blank secret = keep the saved value
+                set_key(str(env_path), key, value)
             load_dotenv(str(env_path), override=True)
+            if new_pin:
+                # Keep the operator who just set the PIN logged in
+                session["admin"] = True
+                session.permanent = True
             return jsonify({"ok": True})
         except Exception as exc:
             logger.exception("Failed to write .env")

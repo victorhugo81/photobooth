@@ -10,7 +10,7 @@ a paginated gallery, a single-photo detail page, and a full-screen live-show dis
 | Layer      | Library                                 |
 |------------|-----------------------------------------|
 | Web        | Flask 3                                 |
-| Camera     | picamera2 (Pi, via apt) / cv2 fallback  |
+| Camera     | picamera2 (Pi, via apt) / GStreamer libcamera / cv2 fallback |
 | Upload     | boto3 (Cloudflare R2, S3-compatible)    |
 | QR code    | qrcode[pil]                             |
 | Streaming  | opencv-python-headless (MJPEG frames)   |
@@ -27,7 +27,8 @@ a paginated gallery, a single-photo detail page, and a full-screen live-show dis
 
 | Method | Path                    | Description                                                         |
 |--------|-------------------------|---------------------------------------------------------------------|
-| GET    | `/`                     | Main UI — live preview, background picker, capture button           |
+| GET    | `/`                     | Main UI — full-screen guest step flow (kiosk); also at `/booth`     |
+| GET    | `/classic`              | Previous single-page UI — live preview, background picker, capture  |
 | GET    | `/admin`                | Settings — events, label, removal mode, QR URL, online access, theme|
 | GET    | `/gallery`              | Paginated photo gallery (12 per page); auto-redirects to active event|
 | GET    | `/live-show`            | Full-screen live display — 6 dynamic slots; auto-redirects to active event|
@@ -50,11 +51,15 @@ redirect automatically to include `?event=<active-id>`.
 | GET    | `/backgrounds/<id>/color`       | Dominant colour of a background                                  |
 | GET    | `/photos/<path:filename>`       | Serve a locally-stored photo (used when online access is off)    |
 | GET    | `/api/photos`                   | JSON array of photos; accepts `?event=` or `?date=` filter       |
-| GET    | `/api/events`                   | List all event records                                           |
+| GET    | `/api/events`                   | List all event records (admin)                                   |
+| GET    | `/api/events/active`            | Public: `{id, name}` of the active event, or null                |
+| GET/POST | `/login`                      | Operator PIN pad (only when `ADMIN_PIN` is set)                  |
+| GET    | `/logout`                       | End admin session                                                |
 | POST   | `/api/events`                   | Create event `{name, date}` — activates immediately              |
 | POST   | `/api/events/<id>/activate`     | Set event as active (deactivates all others)                     |
 | POST   | `/api/events/deactivate`        | Deactivate all events (no active event)                          |
 | DELETE | `/api/events/<id>`              | Delete event (must be inactive first)                            |
+| DELETE | `/api/photos/<path:filename>`   | Delete photo from SQLite, local disk, and R2                     |
 | GET    | `/api/event`                    | Get current decorative event type                                |
 | POST   | `/api/event`                    | Set decorative event type                                        |
 | GET    | `/api/label`                    | Get photo label text                                             |
@@ -76,6 +81,18 @@ redirect automatically to include `?event=<active-id>`.
 | GET    | `/status`                       | JSON of the last capture result                                  |
 | GET    | `/capabilities`                 | JSON of available features (`{"rembg": true/false}`)             |
 
+**Admin PIN (`auth.py`).** When `ADMIN_PIN` is set, a `before_request` hook
+requires a logged-in session (`/login` PIN pad, 12 h, `SameSite=Lax`) for `/admin`,
+`GET /api/env`, `GET /api/events`, and every non-GET route except `/capture` and
+`DELETE /api/photos/…`. Guests may delete only the photo they just took, using the
+single-use `delete_token` returned by `/capture` (15 min TTL, not stored in
+`/status`). Login is rate-limited (5 failures → 60 s lockout per IP). Session key
+lives in `instance/secret_key` (or `SECRET_KEY` env). With `ADMIN_PIN` empty,
+everything is open and admin shows a warning. `GET /api/env` never returns
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` or `ADMIN_PIN`; a blank value on save
+keeps the stored one. Photo keys are validated by `safe_photo_path()`
+(`YYYY-MM-DD/photo_*.jpg`, must resolve inside `templates/photos/`) before deletion.
+
 `/capture` accepts JSON body: `{ "theme": "classic", "background": "none" }`.
 Removal mode is read server-side from `removal_mode.json` — not sent by the client.
 
@@ -96,9 +113,14 @@ require a restart to fully take effect.
 | `R2_PUBLIC_URL`        | Public base URL of bucket (no trailing slash)        |
 | `SHARE_SITE_URL`       | URL of the deployed share site (no trailing slash)   |
 | `PHOTOSLIDE_URL`       | Optional gallery link shown in the header            |
+| `ADMIN_PIN`            | 4–12 digit PIN protecting admin + all changes        |
 | `FLASK_ENV`            | `production` or `development`                        |
 | `FLASK_RUN_HOST`       | Bind address (default `0.0.0.0`)                     |
 | `FLASK_RUN_PORT`       | Port (default `5000`)                                |
+| `REMBG_MODEL`          | rembg model (default `u2net`); not in `_ENV_KEYS`    |
+| `LIBCAMERA_SOFTISP_MODE` | `cpu` (default) / `gpu` for the GStreamer tier; not in `_ENV_KEYS` |
+
+`.env.example` lists every key with blank values.
 
 All R2 variables are optional — if `R2_ACCOUNT_ID` is missing the app runs in
 local-only mode automatically.
@@ -147,8 +169,15 @@ uv run gunicorn "app:create_app()" --bind 0.0.0.0:5000 --workers 1 --threads 4
 1. **picamera2** — Pi camera module; stills via `switch_mode_and_capture_file`.
    Preview frames are captured as `RGB888` (which picamera2 stores as BGR in
    memory) and flipped to RGB before being handed to Pillow.
-2. **cv2.VideoCapture(0)** — USB webcam or laptop camera (development)
-3. **Synthetic test pattern** — rendered by Pillow (no hardware / CI)
+2. **GStreamer subprocess** — `gst-launch-1.0 libcamerasrc` (then `pipewiresrc`)
+   piping JPEGs to stdout; a reader thread splits frames on SOI/EOI markers.
+   For libcamera-only cameras (e.g. Intel IPU6 MIPI sensors) that cv2 can't read.
+   Needs `gstreamer1.0-libcamera`. Sets `LIBCAMERA_SOFTISP_MODE=cpu` by default
+   because libcamera's GPU (EGL) debayer fails on NVIDIA and yields no frames.
+   Stills are the latest preview JPEG. Only used if a frame arrives within 8 s.
+3. **cv2.VideoCapture(0)** — USB webcam or UVC laptop camera; only used if
+   `read()` returns a frame (raw IPU6 nodes open but don't deliver frames)
+4. **Synthetic test pattern** — rendered by Pillow (no hardware / CI)
 
 ## Event Management
 
@@ -198,6 +227,11 @@ Applied after capture, before upload, via Pillow compositing in `themes.py`.
 
 To add a theme: add a function in `themes.py`, register in `THEMES`, add button +
 CSS in `templates/index.html`.
+
+The classic caption is two lines: the label in Pacifico (script, auto-shrinks to
+fit) and the date in letter-spaced Montserrat SemiBold. Fonts are bundled in
+`static/fonts/` (OFL licences alongside) so output doesn't depend on system fonts.
+To use different fonts, drop `label.ttf` and/or `date.ttf` into `static/fonts/`.
 
 ## Decorative Event Types
 
@@ -291,6 +325,27 @@ exactly within the viewport — no scrolling. Powered by `gallery.js`.
   `gallery.js` reads `URL_EVENT` from `window.location.search` and passes it to
   `/api/photos?event=`. When an active event exists the route auto-redirects.
 
+## Guest Step Flow (`/`, also `/booth`)
+
+The main guest page (the old single-page UI is at `/classic`, `templates/index.html`): `templates/booth.html`, `static/css/booth.css`,
+`static/js/booth.js`. One full-screen `<section class="screen">` is visible at a
+time, selected by `body[data-screen]`.
+
+`start → background → countdown → processing → review → share → thanks → start`
+
+- **Start:** attract slideshow of recent photos (active event if any), "Tap anywhere
+  to start". Tapping enters fullscreen + requests a screen wake lock.
+- **Background:** big tiles from `/backgrounds`; skipped if only `none` exists.
+- **Countdown:** 5 s ring + random pose prompt, generated beeps/shutter (WebAudio),
+  white flash, then `POST /capture`.
+- **Review:** Keep or Retake (max 2). Retake calls `DELETE /api/photos/<file>`.
+- **Share:** photo + QR (`qr_url` from the capture result); auto-advances after 30 s.
+- Idle timeouts return to start (background 60 s; review auto-keeps after 30 s).
+- One `<img id="preview">` carries `/video_feed` and is moved between screens; the
+  stream is stopped on the start screen.
+- Operator access: 4 taps in the top-left corner within 2 s → `/admin`.
+- Tunables (`COUNTDOWN_SECS`, `MAX_RETAKES`, `PROMPTS`, …) are at the top of `booth.js`.
+
 ## Admin Page (`/admin`)
 
 Settings sections in order:
@@ -315,13 +370,17 @@ photobooth/               ← repo root
 ├── themes.py             Pillow frame compositing
 ├── uploader.py           R2 upload, photos.json update, data file sync
 ├── qr_generator.py       QR PNG generation (file and in-memory)
+├── auth.py               Admin PIN login, route protection, retake tokens, safe photo paths
 ├── models.py             SQLAlchemy Photo model (+ event_id column) + init_db()
 ├── backgrounds.py        Background image management + rembg wrapper
 ├── pyproject.toml        uv project — dependencies
 ├── .env                  Runtime secrets (gitignored)
+├── .env.example          Template for .env (committed)
+├── setup-pi.sh           Pi setup: uv sync + .pth for apt packages
 ├── photobooth.db         SQLite database (gitignored)
 ├── templates/
-│   ├── index.html        Main photobooth UI
+│   ├── booth.html        Main guest UI — full-screen step flow (kiosk), served at /
+│   ├── index.html        Previous single-page UI, served at /classic
 │   ├── admin.html        Settings page
 │   ├── gallery.html      Paginated photo gallery
 │   ├── live-show.html    Full-screen live display
@@ -330,12 +389,14 @@ photobooth/               ← repo root
 ├── static/
 │   ├── css/
 │   │   ├── main.css          Shared variables + header + UI themes
-│   │   ├── index.css         Main photobooth page styles
+│   │   ├── booth.css         Guest step-flow styles (/)
+│   │   ├── index.css         Classic page styles (/classic)
 │   │   ├── admin.css         Admin page styles (incl. event record rows)
 │   │   ├── gallery.css       Gallery styles + event theme overrides
 │   │   └── live-show.css     Full-screen layout + QR overlay
 │   ├── js/
-│   │   ├── index.js          Capture flow, background picker, countdown
+│   │   ├── booth.js          Guest step flow: screens, countdown, retake, share (/)
+│   │   ├── index.js          Classic page capture flow (/classic)
 │   │   ├── admin.js          Settings save/load, event management, background upload
 │   │   └── gallery.js        Live-show polling + slideshow logic (reads ?event= / ?date=)
 │   ├── backgrounds/          Uploaded background images

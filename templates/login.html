@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="robots" content="noindex">
+  <title>Operator login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+    .login-box { text-align: center; padding: 1.5rem; width: min(360px, 92vw); }
+    h1 { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.12em; color: var(--accent); font-size: 2.4rem; margin: 0 0 0.25rem; }
+    .hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 1.25rem; }
+    .dots { display: flex; justify-content: center; gap: 14px; height: 22px; margin-bottom: 1rem; }
+    .dots span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border); }
+    .dots span.on { background: var(--accent); border-color: var(--accent); }
+    .error { color: #e06060; font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.08em; font-size: 1.2rem; min-height: 1.5rem; margin-bottom: 0.5rem; }
+    .error.shake { animation: shake 0.4s; }
+    @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+    .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .pad button {
+      font-family: 'Bebas Neue', sans-serif; font-size: 2rem; height: 72px;
+      border-radius: 10px; border: 2px solid var(--border); background: var(--paper); color: var(--text);
+      cursor: pointer;
+    }
+    .pad button:active { transform: scale(0.96); border-color: var(--accent); }
+    .pad .go { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+    .back { display: inline-block; margin-top: 1.25rem; color: var(--muted); font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.1em; text-decoration: none; }
+    .back:hover { color: var(--accent); }
+    /* Keyboard users can type into the (visually hidden) input */
+    #pin { position: absolute; opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body class="theme-{{ ui_theme }}">
+  <form class="login-box" method="post" action="/login" id="login-form" autocomplete="off">
+    <h1>Operator</h1>
+    <p class="hint">Enter PIN to open settings</p>
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <input type="password" name="pin" id="pin" inputmode="numeric" autocomplete="off" autofocus aria-label="PIN">
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="error {% if error %}shake{% endif %}" role="alert">{{ error }}</div>
+    <div class="pad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" data-k="del" aria-label="Delete">&#9003;</button><button type="button" data-k="0">0</button>
+      <button type="submit" class="go" aria-label="Enter">&#10003;</button>
+    </div>
+    <a class="back" href="/">&larr; Back to booth</a>
+  </form>
+  <script>
+    (function () {
+      var pin = document.getElementById('pin');
+      var dots = document.getElementById('dots');
+      function render() {
+        var n = Math.max(4, pin.value.length), html = '';
+        for (var i = 0; i < n; i++) html += '<span class="' + (i < pin.value.length ? 'on' : '') + '"></span>';
+        dots.innerHTML = html;
+      }
+      document.querySelectorAll('.pad [data-k]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.dataset.k;
+          if (k === 'del') pin.value = pin.value.slice(0, -1);
+          else if (pin.value.length < 12) pin.value += k;
+          render();
+        });
+      });
+      pin.addEventListener('input', render);
+      document.addEventListener('keydown', function () { pin.focus(); });
+      render();
+    })();
+  </script>
+</body>
+</html>

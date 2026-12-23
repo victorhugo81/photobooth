@@ -25,10 +25,18 @@
     {% endif %}
     <a href="/gallery">Gallery</a>
     <a href="/">← Photobooth</a>
+    {% if admin_pin_set %}<a href="/logout">Log out</a>{% endif %}
   </div>
 </header>
 
 <div class="container admin-container pb-5">
+  {% if not admin_pin_set %}
+  <div class="admin-warning" role="alert">
+    <strong>Settings are not protected.</strong> Anyone on this network can open this page
+    and change or delete things. Set an <em>Admin PIN</em> under
+    <a href="#sec-environment-configuration">Environment Configuration</a>.
+  </div>
+  {% endif %}
 
   <!-- Event Management -->
   <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
@@ -51,6 +59,7 @@
   <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
     <span class="section-heading"><strong>Event Type</strong></span>
   </div>
+  <p class="label-hint mb-3" style="margin-top:-0.5rem">Decoration for the Gallery and Live Show pages — background pattern, colours and header emoji.</p>
   <div id="event-grid" class="event-grid">
     <button class="event-btn" data-event="default">
       <span class="event-swatch event-swatch-default"></span>
@@ -182,6 +191,7 @@
   <div class="d-flex align-items-center justify-content-between mb-3">
     <span class="section-heading"><strong>UI Theme</strong></span>
   </div>
+  <p class="label-hint mb-3" style="margin-top:-0.5rem">Base colour scheme for every page, including this one. Event Type decorations sit on top of it.</p>
   <div id="theme-grid" class="event-grid">
     <button class="event-btn theme-btn" data-theme="dark">
       <span class="event-swatch theme-swatch-dark"></span>
@@ -272,6 +282,13 @@
     <span class="env-label">Photoslide URL</span>
     <input id="env-PHOTOSLIDE_URL" type="url" class="label-input" placeholder="https://…">
   </div>
+
+  <div class="env-group-label">Security</div>
+  <div class="label-editor mb-2">
+    <span class="env-label">Admin PIN</span>
+    <input id="env-ADMIN_PIN" type="password" class="label-input" inputmode="numeric" autocomplete="new-password" placeholder="4–12 digits">
+  </div>
+  <p class="label-hint">Protects this page and all changes. Takes effect immediately. To remove the PIN, delete <code>ADMIN_PIN</code> from <code>.env</code> and restart.</p>
 
   <div class="env-group-label">Flask Server</div>
   <div class="label-editor mb-2">

@@ -56,7 +56,7 @@
       <a class="photo-card" href="/photo/{{ photo.filename }}">
         <img src="{{ photo.r2_url }}" alt="{{ photo.filename }}" loading="lazy" decoding="async">
       </a>
-      <button class="photo-delete-btn" title="Delete photo" onclick="deletePhoto(this)">&#x2715;</button>
+      {% if is_admin %}<button class="photo-delete-btn" title="Delete photo" onclick="deletePhoto(this)">&#x2715;</button>{% endif %}
     </div>
     {% endfor %}
   </div>

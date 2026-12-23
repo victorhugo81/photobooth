@@ -75,21 +75,21 @@ body > .container > .d-flex { flex-shrink: 0; }
 
 .qr-img {
   display: block;
-  width: 90px;
-  height: 90px;
+  width: 120px;
+  height: 120px;
 }
 
 .qr-label {
   font-family: 'Bebas Neue', sans-serif;
-  font-size: 0.58rem;
+  font-size: 0.85rem;
   letter-spacing: 0.12em;
   color: #222;
-  margin: 4px 0 0;
+  margin: 6px 0 2px;
 }
 
 /* Reserve space at bottom so the grid doesn't sit under the fixed QR box */
 body.has-qr > .container {
-  padding-bottom: 130px !important;
+  padding-bottom: 170px !important;
 }
 
 /* Large screens: bottom-right corner; padding reservation not needed */
@@ -101,23 +101,69 @@ body.has-qr > .container {
     transform: none;
   }
 
+  .qr-box { padding: 12px 12px 6px; }
+
+  /* Big enough to scan from across the room */
   .qr-img {
-    width: 80px;
-    height: 80px;
+    width: clamp(140px, 13vw, 240px);
+    height: clamp(140px, 13vw, 240px);
   }
 
+  .qr-label { font-size: clamp(0.9rem, 1.1vw, 1.3rem); }
+
+  /* Keep the grid clear of the larger QR box */
   body.has-qr > .container {
     padding-bottom: 1rem !important;
+    padding-right: calc(clamp(140px, 13vw, 240px) + 3rem) !important;
   }
+}
+
+/* ── Trimmed header: a public display doesn't need navigation ── */
+.site-header .header-actions { opacity: 0; transition: opacity 0.2s; }
+.site-header:hover .header-actions { opacity: 1; }
+.site-header { padding-bottom: 0.25rem; }
+
+/* ── Empty state ── */
+#live-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.5rem;
+}
+#live-empty[hidden], #photo-grid[hidden] { display: none; }
+.live-empty-icon  { font-size: clamp(4rem, 10vw, 8rem); }
+.live-empty-title {
+  font-family: 'Pacifico', cursive;
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  color: var(--accent);
+}
+.live-empty-sub {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.1rem, 2vw, 1.8rem);
+  letter-spacing: 0.2em;
+  color: var(--muted);
 }
 
 /* Cards and images fill their grid cell */
 .photo-card { height: 100%; min-height: 0; }
 
+/* Photos already carry their own frame (polaroid etc.), so show them whole
+   instead of cropping into a white card. */
+#photo-grid .photo-card {
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+#photo-grid .photo-card::before { display: none; } /* tape would float over letterbox */
+#photo-grid .photo-card:hover { box-shadow: none; }
+
 .photo-card img {
   width: 100%;
   height: 100% !important;
-  aspect-ratio: unset; /* override gallery.css 3/4 ratio so height: 100% wins */
-  object-fit: cover;
+  object-fit: contain;
+  filter: drop-shadow(2px 6px 10px rgba(0,0,0,0.35));
 }
 

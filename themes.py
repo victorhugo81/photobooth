@@ -22,14 +22,12 @@ def _get_img_label() -> str:
         return "PHOTOBOOTH"
 
 
-def _handwriting_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
-        Path(__file__).parent / "static" / "fonts" / "handwriting.ttf",
-        Path("/System/Library/Fonts/Bradley Hand.ttc"),
-        Path("/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf"),
-        Path("/Library/Fonts/Chalkboard.ttc"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-    ]
+_FONT_DIR = Path(__file__).parent / "static" / "fonts"
+_DEJAVU   = Path("/usr/share/fonts/truetype/dejavu")
+
+
+def _load_font(size: int, *candidates: Path) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """First font in *candidates* that loads; Pillow's default as last resort."""
     for path in candidates:
         if path.exists():
             try:
@@ -37,6 +35,33 @@ def _handwriting_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont
             except Exception:
                 continue
     return ImageFont.load_default(size=size)
+
+
+def _label_font(size: int):
+    """Script font for the photo label (matches the gallery/live-show headings).
+    Drop a file at static/fonts/label.ttf to override."""
+    return _load_font(size,
+                      _FONT_DIR / "label.ttf",
+                      _FONT_DIR / "Pacifico-Regular.ttf",
+                      _DEJAVU / "DejaVuSans-Bold.ttf")
+
+
+def _date_font(size: int):
+    """Clean sans-serif for the date line."""
+    return _load_font(size,
+                      _FONT_DIR / "date.ttf",
+                      _FONT_DIR / "Montserrat-SemiBold.ttf",
+                      _DEJAVU / "DejaVuSans.ttf")
+
+
+def _fit_font(draw: ImageDraw.ImageDraw, text: str, loader, size: int, max_w: int):
+    """Shrink *size* until *text* fits within *max_w* pixels."""
+    font = loader(size)
+    while size > 12 and draw.textlength(text, font=font) > max_w:
+        size = int(size * 0.92)
+        font = loader(size)
+    return font
+
 
 Color = tuple[int, int, int]
 
@@ -65,18 +90,31 @@ def _apply_classic(img: Image.Image, frame_color: Color | None = None) -> Image.
     out.paste(img, (bx, bt))
 
 
+    # Two-line caption in the wide bottom border:
+    #   label (script font, large)
+    #   DATE  (small caps sans, letter-spaced, muted)
     draw = ImageDraw.Draw(out)
-    date_str = datetime.date.today().strftime("%B %d, %Y")
-    label = f"{_get_img_label()}  |  {date_str}"
-    font_size = max(20, int(bb * 0.30))
-    font = _handwriting_font(font_size)
-    bbox = draw.textbbox((0, 0), label, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    tx = (out.width - tw) // 2
-    ty = h + bt + (bb - th) // 2
-    stroke = max(1, font_size // 18)
-    draw.text((tx, ty), label, font=font, fill=_text_color(color),
-              stroke_width=stroke, stroke_fill=_text_color(color))
+    label = _get_img_label()
+    date_str = datetime.date.today().strftime("%B %d, %Y").upper()
+    max_w = int(out.width * 0.88)
+
+    label_font = _fit_font(draw, label, _label_font, int(bb * 0.36), max_w)
+    date_font  = _date_font(max(12, int(bb * 0.11)))
+    date_text  = " ".join(date_str)  # simple letter-spacing
+
+    lb = draw.textbbox((0, 0), label, font=label_font)
+    db = draw.textbbox((0, 0), date_text, font=date_font)
+    label_h, date_h = lb[3] - lb[1], db[3] - db[1]
+    gap = int(bb * 0.07)
+    block_top = h + bt + (bb - (label_h + gap + date_h)) // 2
+
+    ink   = _text_color(color)
+    muted = tuple(int(c * 0.55 + b * 0.45) for c, b in zip(ink, color))
+
+    draw.text(((out.width - (lb[2] - lb[0])) // 2 - lb[0], block_top - lb[1]),
+              label, font=label_font, fill=ink)
+    draw.text(((out.width - (db[2] - db[0])) // 2 - db[0], block_top + label_h + gap - db[1]),
+              date_text, font=date_font, fill=muted)
     return out
 
 

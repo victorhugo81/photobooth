@@ -42,9 +42,9 @@
 .label-save-btn:hover { color: var(--accent); border-color: var(--accent); }
 .label-hint {
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.75rem;
-  font-style: italic;
-  color: var(--muted);
+  font-size: 0.8rem;
+  color: var(--text);
+  opacity: 0.75; /* readable, but still secondary to the controls */
   margin-top: 0.35rem;
   margin-bottom: 0;
 }
@@ -375,3 +375,45 @@
   font-style: italic;
   color: var(--muted);
 }
+
+/* ── Sticky section navigation (built by admin.js) ── */
+.admin-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0;
+  margin-bottom: 0.5rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.admin-nav a {
+  flex: 0 0 auto;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 0.15rem 0.6rem;
+  transition: color 0.15s, border-color 0.15s;
+}
+.admin-nav a:hover,
+.admin-nav a.active { color: var(--accent); border-color: var(--accent); }
+.admin-section-anchor { scroll-margin-top: 4rem; }
+
+/* ── Unprotected-settings warning ── */
+.admin-warning {
+  margin: 1rem 0 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #c04040;
+  border-left-width: 4px;
+  border-radius: 2px;
+  background: rgba(192, 64, 64, 0.12);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+.admin-warning a { color: var(--accent); }

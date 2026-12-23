@@ -322,6 +322,7 @@ body.event-fourth_of_july {
 /* ── Scrapbook grid: extra row gap for tape strips ── */
 .gallery-grid {
   row-gap: 2.8rem !important;
+  padding: 1rem 1.25rem 2rem; /* room for tilted cards so they don't hang off the edge */
 }
 
 /* ── Column: elevate on hover so card isn't clipped by siblings ── */
@@ -414,9 +415,8 @@ body.event-fourth_of_july {
 
 .photo-card img {
   width: 100%;
-  aspect-ratio: 3 / 4;
   height: auto;
-  object-fit: cover;
+  object-fit: contain; /* show the whole photo, incl. the burned-in frame + label */
   display: block;
 }
 

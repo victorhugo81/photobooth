@@ -33,8 +33,7 @@
     <span class="title-icon">{{ _icon }}</span>
     {{ img_label }}
     <span class="title-icon">{{ _icon }}</span>
-  </div><br>
-  <div class="site-subtitle">LIVE SHOW</div>
+  </div>
   <div class="film-line bottom"></div>
 
   <div class="header-actions">
@@ -50,6 +49,12 @@
     <span id="photo-count" class="section-count"></span>
   </div>
 
+  <div id="live-empty" hidden>
+    <div class="live-empty-icon">📸</div>
+    <div class="live-empty-title">Strike a pose!</div>
+    <div class="live-empty-sub">Your photos will appear here</div>
+  </div>
+
   <div id="photo-grid">
     <div class="col" id="slot-0"></div>
     <div class="col" id="slot-1"></div>
@@ -62,7 +67,7 @@
   {% if qr_url %}
   <div class="qr-box">
     <img src="/qr-image" alt="QR Code" class="qr-img">
-    <p class="qr-label">Scan to view photos</p>
+    <p class="qr-label">Scan to get your photos</p>
   </div>
   {% endif %}
 

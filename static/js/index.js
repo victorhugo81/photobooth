@@ -9,7 +9,7 @@ const qrTimer         = document.getElementById('qr-timer');
 const qrCloseBtn      = document.getElementById('qr-close-btn');
 const loadingMsg      = document.getElementById('loading-msg');
 const errorMsg        = document.getElementById('error-msg');
-const bgSelectedLabel = document.getElementById('bg-selected-label');
+const videoWrapper    = document.getElementById('video-wrapper');
 
 let qrResetInterval    = null;
 let selectedBackground = 'none';
@@ -25,18 +25,22 @@ async function loadBackgrounds() {
       const btn = document.createElement('button');
       btn.className = 'picker-btn' + (i === 0 ? ' active' : '');
       btn.dataset.bg = bg.id;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
 
       const thumb = bg.preview
         ? `<img src="${bg.preview}" class="bg-thumb" alt="${bg.name}">`
-        : `<div class="bg-thumb-none"></div>`;
+        : `<div class="bg-thumb-none">None</div>`;
 
       btn.innerHTML = `${thumb}<span>${bg.name}</span>`;
       btn.addEventListener('click', () => {
-        grid.querySelectorAll('.picker-btn').forEach(b => b.classList.remove('active'));
+        grid.querySelectorAll('.picker-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
         selectedBackground = bg.id;
-        bgSelectedLabel.textContent = bg.id === 'none' ? 'None selected' : `Selected: ${bg.name}`;
-        bootstrap.Modal.getInstance(document.getElementById('bg-modal'))?.hide();
       });
 
       grid.appendChild(btn);
@@ -49,6 +53,20 @@ async function loadBackgrounds() {
 loadBackgrounds();
 
 captureBtn.addEventListener('click', startCapture);
+// Tapping the preview also starts a capture (easier for guests at a distance)
+videoWrapper.addEventListener('click', () => { if (!captureBtn.disabled) startCapture(); });
+
+// ── Kiosk: header links are hidden; long-press the title to reveal them ──
+(function () {
+  const title   = document.getElementById('site-title');
+  const actions = document.getElementById('header-actions');
+  let timer = null;
+  const start  = () => { timer = setTimeout(() => actions.classList.toggle('revealed'), 800); };
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  title.addEventListener('pointerdown', start);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => title.addEventListener(e, cancel));
+  title.addEventListener('contextmenu', e => e.preventDefault());
+})();
 qrCloseBtn.addEventListener('click', resetToPreview);
 
 async function startCapture() {
