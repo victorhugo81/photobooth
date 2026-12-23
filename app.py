@@ -265,6 +265,34 @@ def _get_active_event(app: Flask) -> dict | None:
     return next((e for e in _get_events(app) if e.get("active")), None)
 
 
+_DEFAULT_LABEL = "PHOTOBOOTH"
+_MAX_LABEL_LEN = 80
+
+
+def _default_label(app: Flask) -> str:
+    try:
+        text = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "")
+    except Exception:
+        text = ""
+    return (text or "").strip() or _DEFAULT_LABEL
+
+
+def _event_by_id(app: Flask, event_id: str | None) -> dict | None:
+    """The event record with *event_id*, or None (→ callers fall back to the active event)."""
+    if not event_id:
+        return None
+    return next((e for e in _get_events(app) if e["id"] == event_id), None)
+
+
+def _photo_label(app: Flask, event: dict | None = None) -> str:
+    """Label printed on photos: the event's own ``label`` if set, else the default.
+
+    *event* defaults to the active event.
+    """
+    ev = event if event is not None else _get_active_event(app)
+    return ((ev or {}).get("label") or "").strip() or _default_label(app)
+
+
 def _start_screen(app: Flask) -> dict:
     """Background shown on the booth start screen.
 
@@ -285,7 +313,8 @@ def _start_screen(app: Flask) -> dict:
     if bg_id and bg_id != "none":
         url = next((b["preview"] for b in background_list() if b["id"] == bg_id), None)
     return {"background": bg_id if url else None, "url": url, "scope": scope,
-            "event_name": active.get("name") if active else None}
+            "event_name": active.get("name") if active else None,
+            "label": _photo_label(app, active)}
 
 
 _MAX_BOOTH_BACKGROUNDS = 3
@@ -400,10 +429,7 @@ def create_app() -> Flask:
     def index():
         """Previous single-page photobooth UI (kept as a fallback)."""
         gallery_url = os.environ.get("PHOTOSLIDE_URL", "")
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app)
         return render_template("index.html", gallery_url=gallery_url,
                                ui_theme=_get_ui_theme(app), img_label=img_label)
 
@@ -411,10 +437,7 @@ def create_app() -> Flask:
     @app.route("/booth")
     def booth():
         """Full-screen guest step flow: start → background → countdown → review → share."""
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app)
         return render_template("booth.html", ui_theme=_get_ui_theme(app), img_label=img_label,
                                start_bg_url=_start_screen(app)["url"])
 
@@ -496,10 +519,7 @@ def create_app() -> Flask:
                 return redirect(f"/gallery?event={active['id']}")
         per_page    = 12
         page        = max(1, request.args.get("page", 1, type=int))
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app, _event_by_id(app, event_id))
         event_record_dict = None
         if event_id:
             event_record_dict = next((e for e in _get_events(app) if e["id"] == event_id), None)
@@ -543,10 +563,7 @@ def create_app() -> Flask:
             active = _get_active_event(app)
             if active:
                 return redirect(f"/live-show?event={active['id']}")
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app, _event_by_id(app, event_id))
         show_qr = bool(_get_qr_url(app) or _get_active_event(app))
         return render_template("live-show.html",
                                share_site_url=share_site_url,
@@ -560,10 +577,7 @@ def create_app() -> Flask:
     def photos():
         share_site_url = os.environ.get("SHARE_SITE_URL", "").rstrip("/")
         event = _get_event(app)
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app)
         with _Session() as session:
             rows = session.query(Photo).order_by(Photo.timestamp.desc()).all()
             photos_data = [p.to_dict() for p in rows]
@@ -578,10 +592,7 @@ def create_app() -> Flask:
     def photo_detail(filename):
         share_site_url = os.environ.get("SHARE_SITE_URL", "").rstrip("/")
         event = _get_event(app)
-        try:
-            img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
-        except Exception:
-            img_label = "PHOTOBOOTH"
+        img_label = _photo_label(app)
         with _Session() as session:
             photo = session.query(Photo).filter(Photo.filename == filename).first()
             if not photo:
@@ -636,6 +647,9 @@ def create_app() -> Flask:
             datetime.date.fromisoformat(date)
         except ValueError:
             return jsonify({"error": "Invalid date, expected YYYY-MM-DD"}), 400
+        label = str(data.get("label") or "").strip()
+        if len(label) > _MAX_LABEL_LEN:
+            return jsonify({"error": f"Label must be at most {_MAX_LABEL_LEN} characters"}), 400
         events = _get_events(app)
         for ev in events:
             ev["active"] = False
@@ -645,6 +659,7 @@ def create_app() -> Flask:
             "date": date,
             "active": True,
             "created_at": datetime.datetime.utcnow().isoformat(),
+            "label": label,
         }
         events.insert(0, new_ev)
         _save_events(app, events)
@@ -668,6 +683,38 @@ def create_app() -> Flask:
             ev["active"] = False
         _save_events(app, events)
         return jsonify({"ok": True})
+
+    @app.route("/api/events/<event_id>", methods=["PATCH"])
+    def update_event(event_id):
+        data = request.get_json(silent=True) or {}
+        events = _get_events(app)
+        target = next((e for e in events if e["id"] == event_id), None)
+        if not target:
+            return jsonify({"error": "Event not found"}), 404
+        if "name" in data:
+            name = str(data.get("name") or "").strip()
+            if not name or len(name) > 200:
+                return jsonify({"error": "Name required (max 200 chars)"}), 400
+            target["name"] = name
+        if "date" in data:
+            date = str(data.get("date") or "").strip()
+            try:
+                datetime.date.fromisoformat(date)
+            except ValueError:
+                return jsonify({"error": "Invalid date, expected YYYY-MM-DD"}), 400
+            target["date"] = date
+        if "label" in data:
+            label = str(data.get("label") or "").strip()
+            if len(label) > _MAX_LABEL_LEN:
+                return jsonify({"error": f"Label must be at most {_MAX_LABEL_LEN} characters"}), 400
+            target["label"] = label  # empty → use the default label
+        _save_events(app, events)
+        # Keep the per-event photo index (used by the share site) in step.
+        if _event_photos_path(app, event_id).exists():
+            idx = _get_event_photos_data(app, event_id)
+            idx["name"], idx["date"] = target["name"], target["date"]
+            _save_event_photos(app, event_id, idx)
+        return jsonify(target)
 
     @app.route("/api/events/<event_id>", methods=["DELETE"])
     def delete_event(event_id):
@@ -811,24 +858,40 @@ def create_app() -> Flask:
         r, g, b = color
         return jsonify({"color": f"#{r:02x}{g:02x}{b:02x}", "rgb": [r, g, b]})
 
+    def _label_state() -> dict:
+        active = _get_active_event(app)
+        own = ((active or {}).get("label") or "").strip()
+        return {"text": _photo_label(app, active), "own": own,
+                "default": _default_label(app),
+                "scope": "event" if active else "default",
+                "event_name": active.get("name") if active else None}
+
     @app.route("/api/label", methods=["GET"])
     def get_label():
-        try:
-            data = json.loads((_data_dir(app) / "label.json").read_text())
-            return jsonify({"text": data.get("text", "PHOTOBOOTH")})
-        except Exception:
-            return jsonify({"text": "PHOTOBOOTH"})
+        return jsonify(_label_state())
 
     @app.route("/api/label", methods=["POST"])
     def set_label():
+        """Set the label for the active event, or the default when none is active.
+
+        For an event, an empty text clears its label so it uses the default.
+        """
         data = request.get_json(silent=True) or {}
-        text = data.get("text", "").strip()
-        if not text or len(text) > 80:
-            return jsonify({"error": "Label must be 1–80 characters"}), 400
-        content = json.dumps({"text": text})
-        (_data_dir(app) / "label.json").write_text(content)
-        _sync_to_r2("label.json", content)
-        return jsonify({"text": text})
+        text = str(data.get("text") or "").strip()
+        if len(text) > _MAX_LABEL_LEN:
+            return jsonify({"error": f"Label must be at most {_MAX_LABEL_LEN} characters"}), 400
+        events = _get_events(app)
+        active = next((e for e in events if e.get("active")), None)
+        if active:
+            active["label"] = text
+            _save_events(app, events)
+        else:
+            if not text:
+                return jsonify({"error": f"Label must be 1–{_MAX_LABEL_LEN} characters"}), 400
+            content = json.dumps({"text": text})
+            (_data_dir(app) / "label.json").write_text(content)
+            _sync_to_r2("label.json", content)
+        return jsonify(_label_state())
 
     @app.route("/qr-image")
     def qr_image():
@@ -1105,7 +1168,8 @@ def _run_capture(
     if theme_id != "none":
         frame_color = get_dominant_color(background_id) if background_id != "none" else None
         raw = PILImage.open(str(local_path))
-        themed = apply_theme(raw, theme_id, frame_color=frame_color)
+        themed = apply_theme(raw, theme_id, frame_color=frame_color,
+                             label=_photo_label(app, active_ev))
         raw.close()
         themed.save(str(local_path), "JPEG", quality=95)
         logger.info("Applied theme '%s' (frame_color=%s) to %s", theme_id, frame_color, filename)

@@ -55,9 +55,10 @@ redirect automatically to include `?event=<active-id>`.
 | GET    | `/api/events/active`            | Public: `{id, name}` of the active event, or null                |
 | GET/POST | `/login`                      | Operator PIN pad (only when `ADMIN_PIN` is set)                  |
 | GET    | `/logout`                       | End admin session                                                |
-| POST   | `/api/events`                   | Create event `{name, date}` — activates immediately              |
+| POST   | `/api/events`                   | Create event `{name, date, label?}` — activates immediately      |
 | POST   | `/api/events/<id>/activate`     | Set event as active (deactivates all others)                     |
 | POST   | `/api/events/deactivate`        | Deactivate all events (no active event)                          |
+| PATCH  | `/api/events/<id>`              | Edit event `{name?, date?, label?}`; also updates its `event_photos/<id>.json` |
 | DELETE | `/api/events/<id>`              | Delete event (must be inactive first)                            |
 | DELETE | `/api/photos/<path:filename>`   | Delete photo from SQLite, local disk, and R2                     |
 | GET    | `/api/start-screen`             | Public: start-screen background `{background, url, scope, event_name}` |
@@ -66,8 +67,8 @@ redirect automatically to include `?event=<active-id>`.
 | POST   | `/api/start-screen`             | Set it (`{"background": "<bg id>" \| "none"}`) for active event or default |
 | GET    | `/api/event`                    | Get current decorative event type                                |
 | POST   | `/api/event`                    | Set decorative event type                                        |
-| GET    | `/api/label`                    | Get photo label text                                             |
-| POST   | `/api/label`                    | Set photo label text                                             |
+| GET    | `/api/label`                    | Photo label `{text, own, default, scope, event_name}`            |
+| POST   | `/api/label`                    | Set label for active event (blank → use default) or the default  |
 | GET    | `/api/qr-url`                   | Get QR code base URL                                             |
 | POST   | `/api/qr-url`                   | Set QR code base URL                                             |
 | GET    | `/api/ui-theme`                 | Get active UI theme                                              |
@@ -232,6 +233,11 @@ Applied after capture, before upload, via Pillow compositing in `themes.py`.
 To add a theme: add a function in `themes.py`, register in `THEMES`, add button +
 CSS in `templates/index.html`.
 
+**Photo label is per event.** `_photo_label(app, event)` in `app.py` returns the event's
+`label` if set, else `label.json`. Captures use the active event's label (passed to
+`apply_theme(..., label=)`); `/gallery` and `/live-show` use the `?event=` event's label;
+the booth start title follows `/api/start-screen`'s `label`.
+
 The classic caption is two lines: the label in Pacifico (script, auto-shrinks to
 fit) and the date in letter-spaced Montserrat SemiBold. Fonts are bundled in
 `static/fonts/` (OFL licences alongside) so output doesn't depend on system fonts.
@@ -282,10 +288,10 @@ survive Pi reboots.
 
 | File                  | Contents                                                        |
 |-----------------------|-----------------------------------------------------------------|
-| `events.json`         | `[{id, name, date, active, created_at, start_background, booth_backgrounds}, …]` (newest first) |
+| `events.json`         | `[{id, name, date, active, created_at, label, start_background, booth_backgrounds}, …]` (newest first) |
 | `start_screen.json`   | `{ "background": "<bg id>", "backgrounds": [ids] }` — start screen + booth backgrounds when no event active |
 | `event.json`          | `{ "event": "default" }` — decorative event type               |
-| `label.json`          | `{ "text": "PHOTOBOOTH" }`                                      |
+| `label.json`          | `{ "text": "PHOTOBOOTH" }` — default label (events without their own) |
 | `ui_theme.json`       | `{ "theme": "dark" }`                                           |
 | `qr_url.json`         | `{ "url": "" }` — QR base URL                                   |
 | `date_filter.json`    | `{ "date": "YYYY-MM-DD" }` or `{ "date": null }`                |
@@ -366,7 +372,7 @@ everything once. Sidebar shows the active event (`/api/events/active`).
 
 | Page           | Cards                                                                 |
 |----------------|-----------------------------------------------------------------------|
-| **Event**      | Events (create / activate / stop / copy link) · Photo label           |
+| **Event**      | Events (create / edit name+date+label inline / activate / stop / copy link) · Photo label (active event's, else default)           |
 | **Booth**      | Start screen · Guest backgrounds (max 3) · Background removal · Image library (upload) |
 | **Sharing**    | QR code link · Cloud upload (+ collapsible Maintenance: bulk upload, rebuild index) · Date filter |
 | **Appearance** | Colour theme (UI theme) · Gallery decoration (decorative event type)  |

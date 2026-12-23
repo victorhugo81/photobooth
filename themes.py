@@ -74,11 +74,11 @@ def _text_color(bg: Color) -> Color:
 
 # ── Theme implementations ────────────────────────────────────────────────────
 
-def _apply_none(img: Image.Image, frame_color: Color | None = None) -> Image.Image:
+def _apply_none(img: Image.Image, frame_color: Color | None = None, label: str | None = None) -> Image.Image:
     return img
 
 
-def _apply_classic(img: Image.Image, frame_color: Color | None = None) -> Image.Image:
+def _apply_classic(img: Image.Image, frame_color: Color | None = None, label: str | None = None) -> Image.Image:
     """Polaroid frame — even border on three sides, wider at bottom."""
     color = (255, 255, 255)
     w, h = img.size
@@ -94,7 +94,7 @@ def _apply_classic(img: Image.Image, frame_color: Color | None = None) -> Image.
     #   label (script font, large)
     #   DATE  (small caps sans, letter-spaced, muted)
     draw = ImageDraw.Draw(out)
-    label = _get_img_label()
+    label = (label or "").strip() or _get_img_label()
     date_str = datetime.date.today().strftime("%B %d, %Y").upper()
     max_w = int(out.width * 0.88)
 
@@ -118,7 +118,7 @@ def _apply_classic(img: Image.Image, frame_color: Color | None = None) -> Image.
     return out
 
 
-def _apply_birthday(img: Image.Image, frame_color: Color | None = None) -> Image.Image:
+def _apply_birthday(img: Image.Image, frame_color: Color | None = None, label: str | None = None) -> Image.Image:
     """Rainbow stripe border. frame_color tints the palette when provided."""
     w, h = img.size
     pad = int(min(w, h) * 0.06)
@@ -160,7 +160,7 @@ def _apply_birthday(img: Image.Image, frame_color: Color | None = None) -> Image
     return out
 
 
-def _apply_vintage(img: Image.Image, frame_color: Color | None = None) -> Image.Image:
+def _apply_vintage(img: Image.Image, frame_color: Color | None = None, label: str | None = None) -> Image.Image:
     """Sepia + reduced contrast + warm border."""
     gray = img.convert("L")
     sepia = Image.merge("RGB", [
@@ -192,9 +192,11 @@ def apply_theme(
     img: Image.Image,
     theme_id: str,
     frame_color: Color | None = None,
+    label: str | None = None,
 ) -> Image.Image:
+    """*label* is the caption text (per event); falls back to label.json."""
     fn = THEMES.get(theme_id, THEMES["none"])["apply"]
-    return fn(img, frame_color=frame_color)
+    return fn(img, frame_color=frame_color, label=label)
 
 
 def theme_list() -> list[dict]:

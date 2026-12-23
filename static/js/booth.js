@@ -105,6 +105,11 @@
           orderTiles();
           if (state.screen === 'start') selectBackground(def);
         }
+        if (s && s.label) {
+          var title = document.querySelector('.attract-title');
+          if (title && title.textContent !== s.label) title.textContent = s.label;
+          document.title = s.label;
+        }
         if (url === currentStartUrl) return;
         currentStartUrl = url;
         attractBg.style.backgroundImage = url ? 'url("' + url + '")' : '';

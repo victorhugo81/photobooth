@@ -353,25 +353,53 @@ document.getElementById('date-filter-clear-btn').addEventListener('click', async
   } catch (_) { toast('Network error', 'error'); }
 });
 
+let labelState = null;
+
 async function loadLabel() {
   try {
     const resp = await fetch('/api/label');
-    const data = await resp.json();
-    document.getElementById('label-input').value = data.text;
+    labelState = await resp.json();
+    renderLabel();
   } catch (_) {}
+}
+
+function renderLabel() {
+  const st    = labelState;
+  const input = document.getElementById('label-input');
+  const scope = document.getElementById('label-scope');
+  const hint  = document.getElementById('label-hint');
+  if (!st) return;
+  if (st.scope === 'event') {
+    scope.textContent = `For event: ${st.event_name}`;
+    input.value = st.own;
+    input.placeholder = st.default;
+    hint.textContent = `Printed on this event's photos above the date. Leave blank to use the default, “${st.default}”.`;
+  } else {
+    scope.textContent = 'Default (no active event)';
+    input.value = st.default;
+    input.placeholder = 'PHOTOBOOTH';
+    hint.textContent = 'Printed on photos above the date when no event is active, and on events without their own label.';
+  }
 }
 
 document.getElementById('label-save-btn').addEventListener('click', async () => {
   const text = document.getElementById('label-input').value.trim();
-  if (!text) return;
+  if (!text && labelState?.scope !== 'event') { toast('Enter a label', 'error'); return; }
   try {
     const resp = await fetch('/api/label', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
-    if (resp.ok) toast('Label saved', 'success');
-    else toast('Failed to save label', 'error');
+    const data = await resp.json();
+    if (resp.ok) {
+      labelState = data;
+      renderLabel();
+      toast(data.scope === 'event'
+        ? (data.own ? `Label saved for ${data.event_name}` : `${data.event_name} now uses the default label`)
+        : 'Default label saved', 'success');
+      loadEvents();
+    } else toast(data.error || 'Failed to save label', 'error');
   } catch (_) { toast('Network error', 'error'); }
 });
 
@@ -518,17 +546,20 @@ function renderEvents(events) {
   }
   const active = events.find(e => e.active);
   status.textContent = active ? `Active: ${active.name}` : 'No active event';
+  eventsById = Object.fromEntries(events.map(e => [e.id, e]));
   list.innerHTML = events.map(ev => `
     <div class="event-record${ev.active ? ' event-record-active' : ''}" id="evrow-${ev.id}">
       <div class="event-record-info">
-        <span class="event-record-name">${ev.name}</span>
-        <span class="event-record-date">${ev.date}</span>
+        <span class="event-record-name">${escHtml(ev.name)}</span>
+        <span class="event-record-date">${escHtml(ev.date)}</span>
+        ${ev.label ? `<span class="event-record-label" title="Photo label">“${escHtml(ev.label)}”</span>` : ''}
         ${ev.active ? '<span class="event-record-badge">Active</span>' : ''}
       </div>
       <div class="event-record-actions">
         ${ev.active
           ? `<button class="label-save-btn" onclick="deactivateEvents()">Stop</button>`
           : `<button class="label-save-btn" onclick="activateEvent('${ev.id}')">Activate</button>`}
+        <button class="label-save-btn" onclick="editEvent('${ev.id}')">Edit</button>
         <button class="label-save-btn" onclick="copyEventLink('${ev.id}')">Copy Link</button>
         ${!ev.active ? `<button class="btn-del" onclick="deleteEvent('${ev.id}')">✕</button>` : ''}
       </div>
@@ -539,18 +570,20 @@ function renderEvents(events) {
 document.getElementById('event-create-btn').addEventListener('click', async () => {
   const name = document.getElementById('event-name-input').value.trim();
   const date = document.getElementById('event-date-input').value;
+  const label = document.getElementById('event-label-input').value.trim();
   if (!name) { toast('Enter an event name', 'error'); return; }
   if (!date) { toast('Pick a date', 'error'); return; }
   try {
     const resp = await fetch('/api/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, date }),
+      body: JSON.stringify({ name, date, label }),
     });
     const data = await resp.json();
     if (resp.ok) {
       document.getElementById('event-name-input').value = '';
       document.getElementById('event-date-input').value = '';
+      document.getElementById('event-label-input').value = '';
       await loadEvents();
       toast(`Created & activated: ${data.name}`, 'success');
     } else {
@@ -558,6 +591,61 @@ document.getElementById('event-create-btn').addEventListener('click', async () =
     }
   } catch (_) { toast('Network error', 'error'); }
 });
+
+let eventsById = {};
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function editEvent(id) {
+  const ev  = eventsById[id];
+  const row = document.getElementById(`evrow-${id}`);
+  if (!ev || !row) return;
+  row.classList.add('editing');
+  row.innerHTML = `
+    <div class="event-edit-fields">
+      <input type="text" class="label-input event-edit-name" maxlength="100" aria-label="Event name">
+      <input type="date" class="label-input event-edit-date" aria-label="Event date">
+      <input type="text" class="label-input event-edit-label" maxlength="80" aria-label="Photo label">
+    </div>
+    <div class="event-record-actions">
+      <button class="btn-primary btn-sm event-edit-save">Save</button>
+      <button class="btn-ghost btn-sm event-edit-cancel">Cancel</button>
+    </div>`;
+  const nameIn = row.querySelector('.event-edit-name');
+  const dateIn = row.querySelector('.event-edit-date');
+  const labelIn = row.querySelector('.event-edit-label');
+  nameIn.value = ev.name;
+  dateIn.value = ev.date;
+  labelIn.value = ev.label || '';
+  labelIn.placeholder = `Photo label — default: ${labelState?.default || 'PHOTOBOOTH'}`;
+  nameIn.focus();
+  nameIn.select();
+
+  const save = async () => {
+    const name = nameIn.value.trim();
+    const date = dateIn.value;
+    if (!name) { toast('Enter an event name', 'error'); nameIn.focus(); return; }
+    if (!date) { toast('Pick a date', 'error'); dateIn.focus(); return; }
+    try {
+      const resp = await fetch(`/api/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, date, label: labelIn.value.trim() }),
+      });
+      const data = await resp.json();
+      if (resp.ok) { await loadEvents(); toast(`Saved: ${data.name}`, 'success'); }
+      else toast(data.error || 'Failed to save event', 'error');
+    } catch (_) { toast('Network error', 'error'); }
+  };
+  row.querySelector('.event-edit-save').addEventListener('click', save);
+  row.querySelector('.event-edit-cancel').addEventListener('click', loadEvents);
+  row.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
+    if (e.key === 'Escape') loadEvents();
+  });
+}
 
 async function activateEvent(id) {
   try {
@@ -756,6 +844,7 @@ loadBoothBackgroundsAdmin();
     loadStartScreenAdmin();
     loadBoothBackgroundsAdmin();
     loadActiveEventChip();
+    if (name === 'loadEvents') loadLabel();
     return r;
   };
 });
