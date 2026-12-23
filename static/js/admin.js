@@ -635,3 +635,57 @@ function copyEventLink(id) {
     if (e.key === 'Enter') { e.preventDefault(); btn.click(); }
   });
 });
+
+// ── Start screen background (per event) ──────────────────────────────────
+async function loadStartScreenAdmin() {
+  const grid  = document.getElementById('start-bg-grid');
+  const scope = document.getElementById('start-screen-scope');
+  if (!grid) return;
+  try {
+    const [bgs, cur] = await Promise.all([
+      fetch('/backgrounds').then(r => r.json()),
+      fetch('/api/start-screen').then(r => r.json()),
+    ]);
+    scope.textContent = cur.scope === 'event'
+      ? `For event: ${cur.event_name}`
+      : 'Default (no active event)';
+    grid.innerHTML = '';
+    bgs.forEach(bg => {
+      const selected = (cur.background || 'none') === bg.id;
+      const btn = document.createElement('button');
+      btn.className = 'start-bg-tile' + (selected ? ' selected' : '');
+      btn.title = bg.id === 'none' ? 'Plain (theme colour glow)' : bg.name;
+      btn.innerHTML = (bg.preview
+          ? `<img src="${bg.preview}" alt="" loading="lazy">`
+          : '<div class="start-bg-none">Plain</div>') +
+        `<span>${bg.id === 'none' ? 'Plain' : bg.name}</span>`;
+      btn.addEventListener('click', async () => {
+        const resp = await fetch('/api/start-screen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ background: bg.id }),
+        });
+        if (resp.ok) {
+          toast(`Start screen: ${bg.id === 'none' ? 'Plain' : bg.name}`, 'success');
+          loadStartScreenAdmin();
+        } else {
+          const d = await resp.json().catch(() => ({}));
+          toast(d.error || 'Failed to save start screen', 'error');
+        }
+      });
+      grid.appendChild(btn);
+    });
+  } catch (_) {}
+}
+loadStartScreenAdmin();
+
+// Keep it in sync when events are activated/stopped or images are uploaded/deleted
+['loadEvents', 'loadBackgrounds'].forEach(name => {
+  const orig = window[name];
+  if (typeof orig !== 'function') return;
+  window[name] = async function (...args) {
+    const r = await orig.apply(this, args);
+    loadStartScreenAdmin();
+    return r;
+  };
+});

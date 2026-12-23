@@ -417,3 +417,43 @@
   font-size: 0.9rem;
 }
 .admin-warning a { color: var(--accent); }
+
+/* ── Start screen background picker ── */
+.start-bg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.6rem;
+}
+.start-bg-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: transparent;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.start-bg-tile img,
+.start-bg-none {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 2px;
+  display: block;
+}
+.start-bg-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 40% 40%, var(--border), var(--bg2));
+  color: var(--text);
+}
+.start-bg-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.start-bg-tile:hover { border-color: var(--accent); }
+.start-bg-tile.selected { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

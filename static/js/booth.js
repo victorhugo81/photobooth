@@ -14,7 +14,6 @@
   var MAX_RETAKES      = 2;
   var SHARE_SECS       = 30;     // share screen auto-advances after this
   var THANKS_MS        = 3000;
-  var SLIDE_MS         = 6000;   // attract slideshow interval
   var IDLE_MS          = {       // inactivity → back to start
     background: 60000,
     review:     30000           // review times out by keeping the photo
@@ -82,53 +81,30 @@
     state.result = null;
     state.retakes = 0;
     state.busy = false;
+    loadStartScreen();
     show('start');
   }
 
-  // ── 1. Start / attract ──────────────────────────────────────────────────
-  var slides = [$('attract-a'), $('attract-b')];
-  var slidePhotos = [];
-  var slideIdx = 0;
-  var slideLayer = 0;
+  // ── 1. Start screen ─────────────────────────────────────────────────────
+  // Shows the background chosen for the active event (Admin → Start Screen).
+  // The server renders it on page load; re-check periodically so a change in
+  // admin, or a newly activated event, shows up without reloading the booth.
+  var attractBg = $('attract-bg');
+  var currentStartUrl = null;
 
-  function loadAttractPhotos() {
-    return fetch('/api/events/active')
+  function loadStartScreen() {
+    return fetch('/api/start-screen')
       .then(function (r) { return r.json(); })
-      .then(function (active) {
-        return fetch('/api/photos' + (active ? '?event=' + encodeURIComponent(active.id) : ''));
+      .then(function (s) {
+        var url = (s && s.url) || null;
+        if (url === currentStartUrl) return;
+        currentStartUrl = url;
+        attractBg.style.backgroundImage = url ? 'url("' + url + '")' : '';
+        attractBg.classList.toggle('empty', !url);
       })
-      .then(function (r) { return r.json(); })
-      .then(function (photos) {
-        slidePhotos = (photos || []).slice(0, 30).map(function (p) { return p.r2_url; });
-        document.querySelector('.attract-bg').classList.toggle('empty', slidePhotos.length === 0);
-        if (slidePhotos.length && !slides[0].classList.contains('show') &&
-            !slides[1].classList.contains('show')) nextSlide();
-      })
-      .catch(function () {
-        document.querySelector('.attract-bg').classList.add('empty');
-      });
+      .catch(function () {});
   }
-
-  function nextSlide() {
-    if (!slidePhotos.length) return;
-    var url = slidePhotos[slideIdx % slidePhotos.length];
-    slideIdx++;
-    var incoming = slides[slideLayer];
-    var outgoing = slides[1 - slideLayer];
-    var img = new Image();
-    img.onload = function () {
-      incoming.style.backgroundImage = 'url("' + url + '")';
-      incoming.classList.remove('show');
-      void incoming.offsetWidth;            // restart Ken Burns animation
-      incoming.classList.add('show');
-      outgoing.classList.remove('show');
-      slideLayer = 1 - slideLayer;
-    };
-    img.src = url;
-  }
-
-  setInterval(function () { if (state.screen === 'start') nextSlide(); }, SLIDE_MS);
-  setInterval(function () { if (state.screen === 'start') loadAttractPhotos(); }, 60000);
+  setInterval(function () { if (state.screen === 'start') loadStartScreen(); }, 30000);
 
   $('screen-start').addEventListener('click', function () {
     requestFullscreen();
@@ -402,6 +378,6 @@
 
   // ── Boot ────────────────────────────────────────────────────────────────
   loadBackgrounds();
-  loadAttractPhotos();
+  loadStartScreen();
   show('start');
 })();

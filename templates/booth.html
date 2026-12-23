@@ -20,10 +20,9 @@
 
 <!-- ── 1. Start / attract screen ─────────────────────────────────────── -->
 <section id="screen-start" class="screen" aria-label="Start">
-  <div class="attract-bg">
-    <div class="attract-slide" id="attract-a"></div>
-    <div class="attract-slide" id="attract-b"></div>
-  </div>
+  <!-- Background chosen in Admin → Start Screen (per event); glow if none -->
+  <div class="attract-bg{% if not start_bg_url %} empty{% endif %}" id="attract-bg"
+       {% if start_bg_url %}style="background-image:url('{{ start_bg_url }}')"{% endif %}></div>
   <div class="attract-overlay"></div>
   <div class="attract-content">
     <div class="attract-icon">

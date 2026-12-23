@@ -51,7 +51,7 @@ _VALID_EVENTS = {
 
 _VALID_UI_THEMES = {"dark", "white", "luxury", "black-rose"}
 
-_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json")
+_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json", "start_screen.json")
 # photos.json is intentionally excluded — it's rebuilt via /api/rebuild-photos-json
 # rather than blindly restored from R2, which could re-introduce deleted entries.
 
@@ -265,6 +265,29 @@ def _get_active_event(app: Flask) -> dict | None:
     return next((e for e in _get_events(app) if e.get("active")), None)
 
 
+def _start_screen(app: Flask) -> dict:
+    """Background shown on the booth start screen.
+
+    The active event's ``start_background`` wins; otherwise the default from
+    start_screen.json. Returns {background, url, scope, event_name}; url is None
+    when nothing is chosen or the image was deleted.
+    """
+    active = _get_active_event(app)
+    if active:
+        bg_id, scope = active.get("start_background"), "event"
+    else:
+        try:
+            bg_id = json.loads((_data_dir(app) / "start_screen.json").read_text()).get("background")
+        except Exception:
+            bg_id = None
+        scope = "default"
+    url = None
+    if bg_id and bg_id != "none":
+        url = next((b["preview"] for b in background_list() if b["id"] == bg_id), None)
+    return {"background": bg_id if url else None, "url": url, "scope": scope,
+            "event_name": active.get("name") if active else None}
+
+
 def _new_event_id() -> str:
     return "evt_" + secrets.token_urlsafe(6)
 
@@ -367,7 +390,31 @@ def create_app() -> Flask:
             img_label = json.loads((_data_dir(app) / "label.json").read_text()).get("text", "PHOTOBOOTH")
         except Exception:
             img_label = "PHOTOBOOTH"
-        return render_template("booth.html", ui_theme=_get_ui_theme(app), img_label=img_label)
+        return render_template("booth.html", ui_theme=_get_ui_theme(app), img_label=img_label,
+                               start_bg_url=_start_screen(app)["url"])
+
+    @app.route("/api/start-screen", methods=["GET"])
+    def get_start_screen():
+        return jsonify(_start_screen(app))
+
+    @app.route("/api/start-screen", methods=["POST"])
+    def set_start_screen():
+        """Set the start-screen background for the active event (or the default)."""
+        bg_id = (request.get_json(silent=True) or {}).get("background") or None
+        if bg_id == "none":
+            bg_id = None
+        if bg_id and bg_id not in {b["id"] for b in background_list()}:
+            return jsonify({"error": "Unknown background"}), 400
+        events = _get_events(app)
+        active = next((e for e in events if e.get("active")), None)
+        if active:
+            active["start_background"] = bg_id
+            _save_events(app, events)
+        else:
+            content = json.dumps({"background": bg_id})
+            (_data_dir(app) / "start_screen.json").write_text(content)
+            _sync_to_r2("start_screen.json", content)
+        return jsonify(_start_screen(app))
 
     @app.route("/admin")
     def admin():

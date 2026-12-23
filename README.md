@@ -112,6 +112,7 @@ automatically — photos are saved to disk and served from `/photos/<path>`.
 | Section                  | Description                                                              |
 |--------------------------|--------------------------------------------------------------------------|
 | **Events**               | Create named events; activate one to tag photos; copy share links        |
+| **Start Screen**         | Background image behind "Tap anywhere to start" — saved per event        |
 | **Event Type**           | Decorative colour theme and header emoji for gallery / live-show         |
 | **Photo Label**          | Text stamped on every captured photo                                     |
 | **Background Removal**   | Green Screen or AI Remove — applies to all captures                      |

@@ -168,22 +168,15 @@ body[data-screen="thanks"]     #screen-thanks { display: flex; }
 /* ── 1. Start / attract ────────────────────────────────────────────── */
 #screen-start { cursor: pointer; align-items: center; justify-content: center; }
 
-.attract-bg { position: absolute; inset: 0; overflow: hidden; background: var(--bg); }
-.attract-slide {
+.attract-bg {
   position: absolute;
-  inset: -4%;
+  inset: 0;
+  background-color: var(--bg);
   background-size: cover;
   background-position: center;
-  opacity: 0;
-  transition: opacity 1.6s ease;
-  filter: blur(2px) saturate(1.05);
+  transition: background-image 0.6s ease;
 }
-.attract-slide.show { opacity: 1; animation: kenburns 9s ease-out both; }
-@keyframes kenburns {
-  from { transform: scale(1.08) translate(1%, 1%); }
-  to   { transform: scale(1)    translate(0, 0); }
-}
-/* No photos yet: slow moving glow in the accent colour */
+/* No start background chosen: slow moving glow in the accent colour */
 .attract-bg.empty {
   background:
     radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 55%),
@@ -199,7 +192,8 @@ body[data-screen="thanks"]     #screen-thanks { display: flex; }
 .attract-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(0,0,0,0.25), rgba(0,0,0,0.7));
+  /* Light vignette so the chosen background stays visible but text reads */
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.15), rgba(0,0,0,0.55));
 }
 .attract-content {
   position: relative;
@@ -239,7 +233,10 @@ body[data-screen="thanks"]     #screen-thanks { display: flex; }
   50%      { transform: scale(1.05); box-shadow: 0 10px 40px rgba(0,0,0,0.55); }
 }
 
-/* Hidden operator corner (top-left) */
+/* Hidden operator corner (top-left) — start screen only, so it never covers
+   the Back button on the step screens */
+#admin-corner { display: none; }
+body[data-screen="start"] #admin-corner { display: block; }
 #admin-corner {
   position: fixed;
   top: 0;
