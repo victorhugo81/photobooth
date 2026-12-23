@@ -61,6 +61,8 @@ redirect automatically to include `?event=<active-id>`.
 | DELETE | `/api/events/<id>`              | Delete event (must be inactive first)                            |
 | DELETE | `/api/photos/<path:filename>`   | Delete photo from SQLite, local disk, and R2                     |
 | GET    | `/api/start-screen`             | Public: start-screen background `{background, url, scope, event_name}` |
+| GET    | `/api/booth-backgrounds`        | Public: backgrounds guests may pick `{backgrounds, scope, event_name, max}` |
+| POST   | `/api/booth-backgrounds`        | Set them (`{"backgrounds": [ids]}`, max 3) for active event or default |
 | POST   | `/api/start-screen`             | Set it (`{"background": "<bg id>" \| "none"}`) for active event or default |
 | GET    | `/api/event`                    | Get current decorative event type                                |
 | POST   | `/api/event`                    | Set decorative event type                                        |
@@ -280,8 +282,8 @@ survive Pi reboots.
 
 | File                  | Contents                                                        |
 |-----------------------|-----------------------------------------------------------------|
-| `events.json`         | `[{id, name, date, active, created_at, start_background}, …]` (newest first) |
-| `start_screen.json`   | `{ "background": "<bg id>" }` — start screen when no event active |
+| `events.json`         | `[{id, name, date, active, created_at, start_background, booth_backgrounds}, …]` (newest first) |
+| `start_screen.json`   | `{ "background": "<bg id>", "backgrounds": [ids] }` — start screen + booth backgrounds when no event active |
 | `event.json`          | `{ "event": "default" }` — decorative event type               |
 | `label.json`          | `{ "text": "PHOTOBOOTH" }`                                      |
 | `ui_theme.json`       | `{ "theme": "dark" }`                                           |
@@ -340,7 +342,11 @@ time, selected by `body[data-screen]`.
   `start_background`, else `start_screen.json` default; theme-colour glow if none),
   "Tap anywhere to start". Re-checked every 30 s and on each return to start.
   Tapping enters fullscreen + requests a screen wake lock.
-- **Background:** big tiles from `/backgrounds`; skipped if only `none` exists.
+- **Background:** tiles from `/api/booth-backgrounds` — only the (max 3) backgrounds
+  ticked in Admin → Booth Backgrounds. 0 ticked → picker skipped, no background;
+  1 ticked → picker skipped, that one used; 2–3 → picker shown.
+  The event's start-screen background is pre-selected (shown first, "★ Event"
+  badge) and re-selected for every new guest; falls back to `none` if deleted.
 - **Countdown:** 5 s ring + random pose prompt, generated beeps/shutter (WebAudio),
   white flash, then `POST /capture`.
 - **Review:** Keep or Retake (max 2). Retake calls `DELETE /api/photos/<file>`.
@@ -357,6 +363,7 @@ Settings sections in order:
 
 1. **Events** — create named events, activate/stop, copy share links
 1a. **Start Screen** — background image behind "Tap anywhere to start" (per active event, or default)
+1b. **Booth Backgrounds** — tick up to 3 backgrounds guests may choose (per active event, or default)
 2. **Event Type** — decorative gallery/live-show colour theme and emoji
 3. **Photo Label** — text stamped on captured photos
 4. **Background Removal** — Green Screen or AI Remove (persisted, applies to all captures)

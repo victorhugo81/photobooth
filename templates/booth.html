@@ -35,15 +35,20 @@
 
 <!-- ── 2. Choose background ──────────────────────────────────────────── -->
 <section id="screen-background" class="screen" aria-label="Choose background">
+  <!-- Selected background, blurred, fills the screen behind everything -->
+  <div class="bg-backdrop none" id="bg-backdrop" aria-hidden="true"></div>
   <header class="step-header">
     <button class="back-btn" data-action="back" aria-label="Back">&larr;</button>
     <div class="step-title">Choose your background</div>
     <ol class="step-dots" aria-hidden="true"><li class="on"></li><li></li><li></li><li></li></ol>
   </header>
-  <div class="bg-layout">
-    <div class="preview-slot" id="bg-preview-slot"></div>
-    <div class="bg-tiles" id="bg-tiles" role="listbox" aria-label="Backgrounds"></div>
+  <div class="bg-stage">
+    <div class="preview-frame">
+      <div class="preview-slot" id="bg-preview-slot"></div>
+      <div class="preview-badge" id="bg-chosen-name" aria-live="polite">No background</div>
+    </div>
   </div>
+  <div class="bg-options" id="bg-tiles" role="radiogroup" aria-label="Backgrounds"></div>
   <footer class="step-footer">
     <button class="primary-btn" data-action="shoot">Take my photo &rarr;</button>
   </footer>

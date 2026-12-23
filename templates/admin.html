@@ -65,6 +65,20 @@
 
   <hr class="section-divider">
 
+  <!-- Backgrounds guests can choose on the booth -->
+  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
+    <span class="section-heading"><strong>Booth Backgrounds</strong></span>
+    <span id="booth-bg-scope" class="section-status"></span>
+  </div>
+  <p class="label-hint mb-3" style="margin-top:-0.5rem">Tick up to <strong>3</strong> backgrounds guests can choose from on the booth. Only these are shown. With one ticked, it is used automatically; with none, the picker is skipped and photos are taken as-is. Saved for the active event — or as the default.</p>
+  <div class="d-flex gap-2 mb-2">
+    <button id="booth-bg-none" class="label-save-btn">Clear</button>
+    <span id="booth-bg-count" class="label-hint align-self-center ms-2"></span>
+  </div>
+  <div id="booth-bg-grid" class="start-bg-grid"></div>
+
+  <hr class="section-divider">
+
   <!-- Event selector -->
   <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
     <span class="section-heading"><strong>Event Type</strong></span>

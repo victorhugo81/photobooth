@@ -679,6 +679,79 @@ async function loadStartScreenAdmin() {
 }
 loadStartScreenAdmin();
 
+// ── Booth backgrounds: which ones guests may choose (per event) ──────────
+let boothBgAll = [];
+let boothBgChosen = new Set();
+let boothBgMax = 3;
+
+async function saveBoothBackgrounds() {
+  const ids = boothBgAll.map(b => b.id).filter(id => boothBgChosen.has(id));
+  const resp = await fetch('/api/booth-backgrounds', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backgrounds: ids }),
+  });
+  if (!resp.ok) {
+    const d = await resp.json().catch(() => ({}));
+    toast(d.error || 'Failed to save booth backgrounds', 'error');
+  }
+  renderBoothBackgrounds();
+}
+
+function renderBoothBackgrounds() {
+  const grid = document.getElementById('booth-bg-grid');
+  grid.innerHTML = '';
+  boothBgAll.forEach(bg => {
+    const on = boothBgChosen.has(bg.id);
+    const label = bg.id === 'none' ? 'As is (no background)' : bg.name;
+    const btn = document.createElement('button');
+    btn.className = 'start-bg-tile booth-bg-tile' + (on ? ' selected' : '');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = label;
+    btn.innerHTML = (bg.preview
+        ? `<img src="${bg.preview}" alt="" loading="lazy">`
+        : '<div class="start-bg-none">As is</div>') +
+      `<span>${on ? '&#10003; ' : ''}${label}</span>`;
+    const full = !on && boothBgChosen.size >= boothBgMax;
+    if (full) btn.classList.add('at-limit');
+    btn.addEventListener('click', () => {
+      if (boothBgChosen.has(bg.id)) boothBgChosen.delete(bg.id);
+      else if (boothBgChosen.size >= boothBgMax) {
+        toast(`Up to ${boothBgMax} backgrounds — untick one first`, 'error');
+        return;
+      } else boothBgChosen.add(bg.id);
+      saveBoothBackgrounds();
+    });
+    grid.appendChild(btn);
+  });
+  const n = boothBgChosen.size;
+  document.getElementById('booth-bg-count').textContent =
+    n === 0 ? 'None selected — picker is skipped'
+    : n === 1 ? '1 selected — used automatically, picker is skipped'
+    : `${n} of ${boothBgMax} selected`;
+}
+
+async function loadBoothBackgroundsAdmin() {
+  if (!document.getElementById('booth-bg-grid')) return;
+  try {
+    const [all, cur] = await Promise.all([
+      fetch('/backgrounds').then(r => r.json()),
+      fetch('/api/booth-backgrounds').then(r => r.json()),
+    ]);
+    boothBgAll = all;
+    boothBgMax = cur.max || 3;
+    boothBgChosen = new Set(cur.backgrounds.map(b => b.id));
+    document.getElementById('booth-bg-scope').textContent = cur.scope === 'event'
+      ? `For event: ${cur.event_name}` : 'Default (no active event)';
+    renderBoothBackgrounds();
+  } catch (_) {}
+}
+document.getElementById('booth-bg-none').addEventListener('click', () => {
+  boothBgChosen = new Set();
+  saveBoothBackgrounds();
+});
+loadBoothBackgroundsAdmin();
+
 // Keep it in sync when events are activated/stopped or images are uploaded/deleted
 ['loadEvents', 'loadBackgrounds'].forEach(name => {
   const orig = window[name];
@@ -686,6 +759,7 @@ loadStartScreenAdmin();
   window[name] = async function (...args) {
     const r = await orig.apply(this, args);
     loadStartScreenAdmin();
+    loadBoothBackgroundsAdmin();
     return r;
   };
 });

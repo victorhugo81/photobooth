@@ -457,3 +457,5 @@
 .start-bg-tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .start-bg-tile:hover { border-color: var(--accent); }
 .start-bg-tile.selected { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.booth-bg-tile.at-limit { opacity: 0.45; }
+.booth-bg-tile.at-limit:hover { border-color: var(--border); }

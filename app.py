@@ -288,6 +288,31 @@ def _start_screen(app: Flask) -> dict:
             "event_name": active.get("name") if active else None}
 
 
+_MAX_BOOTH_BACKGROUNDS = 3
+
+
+def _booth_backgrounds(app: Flask) -> dict:
+    """Backgrounds guests may pick on the booth, chosen in Admin → Booth Backgrounds.
+
+    Stored on the active event as ``booth_backgrounds`` (list of ids), or in
+    start_screen.json["backgrounds"] when no event is active. Ids whose image
+    was deleted are dropped. Order follows the background list.
+    """
+    active = _get_active_event(app)
+    if active:
+        chosen, scope = active.get("booth_backgrounds") or [], "event"
+    else:
+        try:
+            chosen = json.loads((_data_dir(app) / "start_screen.json").read_text()).get("backgrounds") or []
+        except Exception:
+            chosen = []
+        scope = "default"
+    wanted = set(chosen)
+    items = [b for b in background_list() if b["id"] in wanted][:_MAX_BOOTH_BACKGROUNDS]
+    return {"backgrounds": items, "scope": scope,
+            "event_name": active.get("name") if active else None}
+
+
 def _new_event_id() -> str:
     return "evt_" + secrets.token_urlsafe(6)
 
@@ -397,6 +422,37 @@ def create_app() -> Flask:
     def get_start_screen():
         return jsonify(_start_screen(app))
 
+    @app.route("/api/booth-backgrounds", methods=["GET"])
+    def get_booth_backgrounds():
+        """Public: only the backgrounds the admin allowed for the booth."""
+        return jsonify(dict(_booth_backgrounds(app), max=_MAX_BOOTH_BACKGROUNDS))
+
+    @app.route("/api/booth-backgrounds", methods=["POST"])
+    def set_booth_backgrounds():
+        ids = (request.get_json(silent=True) or {}).get("backgrounds")
+        if not isinstance(ids, list):
+            return jsonify({"error": "Expected {\"backgrounds\": [ids]}"}), 400
+        valid = {b["id"] for b in background_list()}
+        ids = [i for i in dict.fromkeys(ids) if isinstance(i, str) and i in valid]
+        if len(ids) > _MAX_BOOTH_BACKGROUNDS:
+            return jsonify({"error": f"Select up to {_MAX_BOOTH_BACKGROUNDS} backgrounds"}), 400
+        events = _get_events(app)
+        active = next((e for e in events if e.get("active")), None)
+        if active:
+            active["booth_backgrounds"] = ids
+            _save_events(app, events)
+        else:
+            path = _data_dir(app) / "start_screen.json"
+            try:
+                data = json.loads(path.read_text())
+            except Exception:
+                data = {}
+            data["backgrounds"] = ids
+            content = json.dumps(data)
+            path.write_text(content)
+            _sync_to_r2("start_screen.json", content)
+        return jsonify(dict(_booth_backgrounds(app), max=_MAX_BOOTH_BACKGROUNDS))
+
     @app.route("/api/start-screen", methods=["POST"])
     def set_start_screen():
         """Set the start-screen background for the active event (or the default)."""
@@ -411,8 +467,14 @@ def create_app() -> Flask:
             active["start_background"] = bg_id
             _save_events(app, events)
         else:
-            content = json.dumps({"background": bg_id})
-            (_data_dir(app) / "start_screen.json").write_text(content)
+            path = _data_dir(app) / "start_screen.json"
+            try:
+                data = json.loads(path.read_text())
+            except Exception:
+                data = {}
+            data["background"] = bg_id
+            content = json.dumps(data)
+            path.write_text(content)
             _sync_to_r2("start_screen.json", content)
         return jsonify(_start_screen(app))
 

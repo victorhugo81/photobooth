@@ -27,6 +27,7 @@
   var state = {
     screen: 'start',
     background: 'none',
+    defaultBackground: 'none',   // event's background from Admin → Start Screen
     backgrounds: [],
     result: null,      // last /capture response
     retakes: 0,
@@ -82,6 +83,7 @@
     state.retakes = 0;
     state.busy = false;
     loadStartScreen();
+    loadBackgrounds();           // pick up changes made in admin
     show('start');
   }
 
@@ -97,6 +99,12 @@
       .then(function (r) { return r.json(); })
       .then(function (s) {
         var url = (s && s.url) || null;
+        var def = (s && s.background) || 'none';
+        if (def !== state.defaultBackground) {
+          state.defaultBackground = def;
+          orderTiles();
+          if (state.screen === 'start') selectBackground(def);
+        }
         if (url === currentStartUrl) return;
         currentStartUrl = url;
         attractBg.style.backgroundImage = url ? 'url("' + url + '")' : '';
@@ -104,59 +112,108 @@
       })
       .catch(function () {});
   }
-  setInterval(function () { if (state.screen === 'start') loadStartScreen(); }, 30000);
+  setInterval(function () {
+    if (state.screen !== 'start') return;
+    loadStartScreen();
+    loadBackgrounds();
+  }, 30000);
 
   $('screen-start').addEventListener('click', function () {
     requestFullscreen();
     requestWakeLock();
+    // Each guest starts with the event's background pre-selected
+    selectBackground(state.defaultBackground);
     if (state.backgrounds.length > 1) show('background');
-    else startCountdown();                 // no backgrounds uploaded → skip step
+    else startCountdown();   // 0 or 1 allowed → skip the picker (selectBackground chose it)
   });
 
   // ── 2. Background picker ────────────────────────────────────────────────
+  // Only the backgrounds the admin ticked in Admin → Booth Backgrounds
+  var bgListKey = null;
   function loadBackgrounds() {
-    return fetch('/backgrounds')
+    return fetch('/api/booth-backgrounds')
       .then(function (r) { return r.json(); })
-      .then(function (list) {
-        state.backgrounds = list || [];
+      .then(function (res) {
+        var list = (res && res.backgrounds) || [];
+        var key = list.map(function (b) { return b.id; }).join(',');
+        if (key === bgListKey) return;       // unchanged → keep current tiles
+        bgListKey = key;
+        state.backgrounds = list;
         var tiles = $('bg-tiles');
         tiles.innerHTML = '';
         state.backgrounds.forEach(function (bg) {
           var b = document.createElement('button');
           b.className = 'bg-tile' + (bg.id === state.background ? ' selected' : '');
-          b.setAttribute('role', 'option');
-          b.setAttribute('aria-selected', bg.id === state.background ? 'true' : 'false');
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', bg.id === state.background ? 'true' : 'false');
           b.dataset.bg = bg.id;
           if (bg.preview) {
             var img = document.createElement('img');
             img.src = bg.preview;
             img.alt = '';
-            img.loading = 'lazy';
             b.appendChild(img);
           } else {
             var none = document.createElement('div');
             none.className = 'tile-none';
-            none.textContent = 'No background';
+            none.textContent = '\u2298';
             b.appendChild(none);
           }
           var name = document.createElement('div');
           name.className = 'tile-name';
-          name.textContent = bg.id === 'none' ? 'As is' : bg.name;
+          name.textContent = bg.id === 'none' ? 'No background' : bg.name;
           b.appendChild(name);
           b.addEventListener('click', function () { selectBackground(bg.id); });
           tiles.appendChild(b);
         });
       })
+      .then(function () {
+        orderTiles();
+        selectBackground(state.defaultBackground);
+      })
       .catch(function () { state.backgrounds = []; });
   }
 
+  // Put the event's background first so the pre-selected tile is in view
+  function orderTiles() {
+    var tiles = $('bg-tiles');
+    var def = tiles.querySelector('.bg-tile[data-bg="' + state.defaultBackground + '"]');
+    Array.prototype.forEach.call(tiles.querySelectorAll('.bg-tile.event-pick'), function (t) {
+      t.classList.remove('event-pick');
+    });
+    if (def && state.defaultBackground !== 'none') {
+      def.classList.add('event-pick');
+      tiles.insertBefore(def, tiles.firstChild);
+    }
+  }
+
   function selectBackground(id) {
+    // Not allowed (or deleted)? Use the first allowed background, else none
+    if (!document.querySelector('.bg-tile[data-bg="' + id + '"]')) {
+      id = state.backgrounds.length ? state.backgrounds[0].id : 'none';
+    }
+    var changed = state.background !== id;
     state.background = id;
+    updateBackdrop(id, changed);
     Array.prototype.forEach.call(document.querySelectorAll('.bg-tile'), function (t) {
       var on = t.dataset.bg === id;
       t.classList.toggle('selected', on);
-      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+  }
+
+  // Blurred full-screen backdrop + "Background: …" label under the preview
+  function updateBackdrop(id, animate) {
+    var bg = state.backgrounds.filter(function (b) { return b.id === id; })[0];
+    var backdrop = $('bg-backdrop');
+    var hasImg = !!(bg && bg.preview);
+    backdrop.style.backgroundImage = hasImg ? 'url("' + bg.preview + '")' : '';
+    backdrop.classList.toggle('none', !hasImg);
+    if (animate) {
+      backdrop.classList.remove('swap');
+      void backdrop.offsetWidth;
+      backdrop.classList.add('swap');
+    }
+    $('bg-chosen-name').textContent = hasImg ? 'Background: ' + bg.name : 'No background';
   }
 
   // ── 3. Countdown ────────────────────────────────────────────────────────
