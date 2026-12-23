@@ -3,109 +3,176 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gallery — Photobooth</title>
+  <title>{{ img_label }} — Gallery</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pacifico&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery-page.css') }}">
 </head>
-<body class="event-{{ event }} theme-{{ ui_theme }}">
+<body class="gallery-page event-{{ event }} theme-{{ ui_theme }}{% if is_admin %} is-admin{% endif %}">
 
-<header class="site-header">
-  {% set _icons = {
-    'default':        '📷',
-    'christmas':      '🎄',
-    'birthday':       '🎂',
-    'graduation':     '🎓',
-    'wedding':        '💐',
-    'girls_birthday': '🎀',
-    'boys_birthday':  '🚀',
-    'new_years':      '🎆',
-    'halloween':      '🎃',
-    'fourth_of_july': '🎇'
-  } %}
-  {% set _icon = _icons.get(event, '📷') %}
-  <div class="film-line"></div>
-  <div class="site-title">
-    <span class="title-icon">{{ _icon }}</span>
-    {{ img_label }}
-    <span class="title-icon">{{ _icon }}</span>
-  </div><br>
-  <div class="site-subtitle">PHOTO GALLERY</div>
-  <div class="film-line bottom"></div>
+{% set _icons = {
+  'default': '📷', 'christmas': '🎄', 'birthday': '🎂', 'graduation': '🎓',
+  'wedding': '💐', 'girls_birthday': '🎀', 'boys_birthday': '🚀',
+  'new_years': '🎆', 'halloween': '🎃', 'fourth_of_july': '🎇'
+} %}
+{% if event_id %}{% set _scope_q = 'event=' ~ event_id %}
+{% elif show_all %}{% set _scope_q = 'all=1' %}
+{% elif date_filter %}{% set _scope_q = 'date=' ~ date_filter %}
+{% else %}{% set _scope_q = '' %}{% endif %}
+{% if event_record %}{% set _scope_name = event_record.name %}
+{% elif date_filter %}{% set _scope_name = date_filter %}
+{% else %}{% set _scope_name = 'every event' %}{% endif %}
 
-  <div class="header-actions">
-    <a href="/live-show{% if event_id %}?event={{ event_id }}{% endif %}">Live Show</a>
-    <a href="/">← Photobooth</a>
+<header class="g-top">
+  <div class="g-top-inner">
+    <div class="g-brand">
+      <span class="g-icon" aria-hidden="true">{{ _icons.get(event, '📷') }}</span>
+      <div class="g-brand-text">
+        <h1 class="g-title">{{ img_label }}</h1>
+        <p class="g-sub">
+          {% if event_record %}{{ event_record.name }}<span class="g-dot">·</span><time class="js-date" datetime="{{ event_record.date }}">{{ event_record.date }}</time>
+          {% elif date_filter %}Photos from <time class="js-date" datetime="{{ date_filter }}">{{ date_filter }}</time>
+          {% else %}All photos{% endif %}
+        </p>
+      </div>
+    </div>
+    <nav class="g-nav">
+      <a href="/live-show{% if event_id %}?event={{ event_id }}{% endif %}">Live show</a>
+      <a href="/">Photobooth</a>
+      {% if is_admin %}<a href="/admin">Settings</a>{% endif %}
+    </nav>
   </div>
 </header>
 
-<div class="container gallery-container pb-5">
+<main class="g-main">
 
-  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-    <span class="section-heading">Captured Photos{% if event_record %} &mdash; {{ event_record.name }}{% elif date_filter %} &mdash; {{ date_filter }}{% endif %}</span>
-    <span id="photo-count">{{ total }} photo{{ 's' if total != 1 else '' }}</span>
+  <div class="g-toolbar">
+    <div class="g-toolbar-left">
+      {% if is_admin and events %}
+      <label class="g-scope">
+        <span class="sr-only">Show photos from</span>
+        <select id="g-scope" aria-label="Show photos from">
+          {% for ev in events %}
+          <option value="event={{ ev.id }}" {% if ev.id == event_id %}selected{% endif %}>{{ ev.name }}{% if ev.active %} (active){% endif %}</option>
+          {% endfor %}
+          <option value="all=1" {% if show_all or (not event_id and not date_filter) %}selected{% endif %}>All photos</option>
+          {% if date_filter and not event_id %}<option value="date={{ date_filter }}" selected>Date: {{ date_filter }}</option>{% endif %}
+        </select>
+      </label>
+      {% endif %}
+      <span class="g-count" id="g-count">{{ total }} photo{{ 's' if total != 1 else '' }}</span>
+    </div>
+    {% if is_admin and total %}
+    <div class="g-toolbar-right">
+      <button type="button" class="g-btn" id="g-select-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+        Select
+      </button>
+      <button type="button" class="g-btn g-btn-danger" id="g-delete-all-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        Delete all {{ total }}
+      </button>
+    </div>
+    {% endif %}
   </div>
 
   {% if photos %}
-  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 g-xl-4 gallery-grid">
+  <div class="g-grid" id="g-grid">
     {% for photo in photos %}
-    <div class="col" data-filename="{{ photo.filename }}">
-      <a class="photo-card" href="/photo/{{ photo.filename }}">
-        <img src="{{ photo.r2_url }}" alt="{{ photo.filename }}" loading="lazy" decoding="async">
+    <figure class="g-item" data-filename="{{ photo.filename }}" data-src="{{ photo.r2_url }}">
+      <a class="g-link" href="/photo/{{ photo.filename }}">
+        <img src="{{ photo.r2_url }}" alt="Photo taken {{ photo.timestamp }}" loading="lazy" decoding="async">
       </a>
-      {% if is_admin %}<button class="photo-delete-btn" title="Delete photo" onclick="deletePhoto(this)">&#x2715;</button>{% endif %}
-    </div>
+      <figcaption class="g-meta"><time class="js-time" datetime="{{ photo.timestamp }}"></time></figcaption>
+      {% if is_admin %}
+      <span class="g-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>
+      <button type="button" class="g-trash" title="Delete photo" aria-label="Delete photo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+      </button>
+      {% endif %}
+    </figure>
     {% endfor %}
   </div>
 
   {% if total_pages > 1 %}
-  <nav class="gallery-pagination mt-5 mb-2">
-    {% set _pfx = ('event=' ~ event_id ~ '&') if event_id else '' %}
-    {% if page > 1 %}
-    <a href="?{{ _pfx }}page={{ page - 1 }}" class="page-btn">← Prev</a>
-    {% else %}
-    <span class="page-btn disabled">← Prev</span>
-    {% endif %}
-
-    <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
-
-    {% if page < total_pages %}
-    <a href="?{{ _pfx }}page={{ page + 1 }}" class="page-btn">Next →</a>
-    {% else %}
-    <span class="page-btn disabled">Next →</span>
-    {% endif %}
+  {% set _pfx = (_scope_q ~ '&') if _scope_q else '' %}
+  <nav class="g-pages" aria-label="Pages">
+    {% if page > 1 %}<a class="g-page" href="?{{ _pfx }}page={{ page - 1 }}" aria-label="Previous page">‹</a>
+    {% else %}<span class="g-page disabled">‹</span>{% endif %}
+    {% for p in range(1, total_pages + 1) %}
+      {% if p == 1 or p == total_pages or (p - page)|abs <= 2 %}
+        {% if p == page %}<span class="g-page current" aria-current="page">{{ p }}</span>
+        {% else %}<a class="g-page" href="?{{ _pfx }}page={{ p }}">{{ p }}</a>{% endif %}
+      {% elif (p - page)|abs == 3 %}<span class="g-page gap">…</span>{% endif %}
+    {% endfor %}
+    {% if page < total_pages %}<a class="g-page" href="?{{ _pfx }}page={{ page + 1 }}" aria-label="Next page">›</a>
+    {% else %}<span class="g-page disabled">›</span>{% endif %}
   </nav>
   {% endif %}
 
   {% else %}
-  <p class="gallery-empty text-center mt-5">No photos yet</p>
+  <div class="g-empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>
+    <h2>No photos yet</h2>
+    <p>Photos taken at the booth{% if event_record %} during {{ event_record.name }}{% endif %} will appear here.</p>
+    <a class="g-btn" href="/">Open the photobooth</a>
+  </div>
   {% endif %}
 
+</main>
+
+<!-- Lightbox -->
+<div class="g-lightbox" id="g-lightbox" hidden role="dialog" aria-modal="true" aria-label="Photo viewer">
+  <button type="button" class="g-lb-btn g-lb-close" aria-label="Close">✕</button>
+  <button type="button" class="g-lb-btn g-lb-prev" aria-label="Previous photo">‹</button>
+  <img class="g-lb-img" alt="">
+  <button type="button" class="g-lb-btn g-lb-next" aria-label="Next photo">›</button>
+  <div class="g-lb-bar">
+    <span class="g-lb-pos"></span>
+    <a class="g-btn g-btn-light g-lb-open" href="#">Download</a>
+    {% if is_admin %}<button type="button" class="g-btn g-btn-danger g-lb-delete">Delete</button>{% endif %}
+  </div>
 </div>
 
+{% if is_admin %}
+<!-- Selection bar -->
+<div class="g-selbar" id="g-selbar" hidden>
+  <span class="g-sel-count" id="g-sel-count">0 selected</span>
+  <button type="button" class="g-btn g-btn-ghost" id="g-sel-page">Select all on page</button>
+  <button type="button" class="g-btn g-btn-ghost" id="g-sel-cancel">Cancel</button>
+  <button type="button" class="g-btn g-btn-danger" id="g-sel-delete" disabled>Delete</button>
+</div>
+
+<!-- Confirm dialog -->
+<dialog class="g-dialog" id="g-confirm">
+  <form method="dialog">
+    <div class="g-dialog-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+    </div>
+    <h2 id="g-confirm-title">Delete photos?</h2>
+    <p id="g-confirm-body"></p>
+    <div class="g-dialog-actions">
+      <button type="submit" value="cancel" class="g-btn">Cancel</button>
+      <button type="submit" value="ok" class="g-btn g-btn-danger g-btn-solid" id="g-confirm-ok">Delete</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
+<div class="g-toast" id="g-toast" role="status" aria-live="polite"></div>
+
 <script>
-async function deletePhoto(btn) {
-  const col = btn.closest('.col');
-  const filename = col.dataset.filename;
-  if (!confirm('Delete this photo? This cannot be undone.')) return;
-  btn.disabled = true;
-  try {
-    const resp = await fetch('/api/photos/' + filename, { method: 'DELETE' });
-    if (resp.ok) {
-      col.remove();
-    } else {
-      const data = await resp.json().catch(() => ({}));
-      alert(data.error || 'Delete failed');
-      btn.disabled = false;
-    }
-  } catch (e) {
-    alert('Network error');
-    btn.disabled = false;
-  }
-}
+  window.GALLERY = {
+    isAdmin: {{ 'true' if is_admin else 'false' }},
+    total: {{ total }},
+    scope: {{ {'event': event_id, 'date': (None if (event_id or show_all) else date_filter)} | tojson }},
+    scopeName: {{ _scope_name | tojson }},
+    storage: {{ ('this device and cloud storage' if cloud else 'this device') | tojson }},
+  };
 </script>
+<script src="{{ url_for('static', filename='js/gallery-page.js') }}"></script>
 </body>
 </html>

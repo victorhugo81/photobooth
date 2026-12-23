@@ -30,7 +30,7 @@ a paginated gallery, a single-photo detail page, and a full-screen live-show dis
 | GET    | `/`                     | Main UI — full-screen guest step flow (kiosk); also at `/booth`     |
 | GET    | `/classic`              | Previous single-page UI — live preview, background picker, capture  |
 | GET    | `/admin`                | Settings — events, label, removal mode, QR URL, online access, theme|
-| GET    | `/gallery`              | Paginated photo gallery (12 per page); auto-redirects to active event|
+| GET    | `/gallery`              | Photo gallery (24 per page, lightbox; admin: select / delete all); auto-redirects to active event; `?all=1` shows everything |
 | GET    | `/live-show`            | Full-screen live display — 6 dynamic slots; auto-redirects to active event|
 | GET    | `/photo/<path:filename>`| Single-photo detail page with download button                       |
 
@@ -61,6 +61,7 @@ redirect automatically to include `?event=<active-id>`.
 | PATCH  | `/api/events/<id>`              | Edit event `{name?, date?, label?}`; also updates its `event_photos/<id>.json` |
 | DELETE | `/api/events/<id>`              | Delete event (must be inactive first)                            |
 | DELETE | `/api/photos/<path:filename>`   | Delete photo from SQLite, local disk, and R2                     |
+| POST   | `/api/photos/bulk-delete`       | Admin: `{filenames:[…]}` or `{all:true, event?|date?}` → `{deleted, failed}` |
 | GET    | `/api/start-screen`             | Public: start-screen background `{background, url, scope, event_name}` |
 | GET    | `/api/booth-backgrounds`        | Public: backgrounds guests may pick `{backgrounds, scope, event_name, max}` |
 | POST   | `/api/booth-backgrounds`        | Set them (`{"backgrounds": [ids]}`, max 3) for active event or default |
@@ -336,6 +337,16 @@ exactly within the viewport — no scrolling. Powered by `gallery.js`.
   `gallery.js` reads `URL_EVENT` from `window.location.search` and passes it to
   `/api/photos?event=`. When an active event exists the route auto-redirects.
 
+## Gallery Page (`/gallery`)
+
+`gallery.html` + `gallery-page.css` + `gallery-page.js` (no Bootstrap; `gallery.css`
+still loaded for the decorative event palette). Scope priority: `?event=` > `?all=1`
+> `?date=` > server date filter. Clicking a photo opens a lightbox (←/→, swipe, Esc,
+Download). Admin only: scope dropdown (each event / All photos), hover trash, **Select**
+mode (bottom bar: select all on page, delete selected) and **Delete all N** — deletes
+every photo in the current scope (all pages) via `POST /api/photos/bulk-delete`, which
+rewrites event indexes and `photos.json` once. All deletes go through a confirm dialog.
+
 ## Guest Step Flow (`/`, also `/booth`)
 
 The main guest page (the old single-page UI is at `/classic`, `templates/index.html`): `templates/booth.html`, `static/css/booth.css`,
@@ -411,13 +422,15 @@ photobooth/               ← repo root
 │   │   ├── booth.css         Guest step-flow styles (/)
 │   │   ├── index.css         Classic page styles (/classic)
 │   │   ├── admin.css         Admin page styles (incl. event record rows)
-│   │   ├── gallery.css       Gallery styles + event theme overrides
+│   │   ├── gallery.css       Event theme palettes (gallery, live show, photo page)
+│   │   ├── gallery-page.css  Gallery page layout: grid, lightbox, selection, dialog
 │   │   └── live-show.css     Full-screen layout + QR overlay
 │   ├── js/
 │   │   ├── booth.js          Guest step flow: screens, countdown, retake, share (/)
 │   │   ├── index.js          Classic page capture flow (/classic)
 │   │   ├── admin.js          Settings save/load, event management, background upload
-│   │   └── gallery.js        Live-show polling + slideshow logic (reads ?event= / ?date=)
+│   │   ├── gallery.js        Live-show polling + slideshow logic (reads ?event= / ?date=)
+│   │   └── gallery-page.js   Gallery lightbox, selection mode, bulk delete
 │   ├── backgrounds/          Uploaded background images
 │   └── qr_codes/             Generated QR PNGs (gitignored)
 └── photos/                   Captured JPEGs (gitignored, local-only mode)

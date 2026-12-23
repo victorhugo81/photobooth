@@ -140,28 +140,66 @@ def _delete_photo_files(app: Flask, filename: str) -> None:
 def _delete_photo(app: Flask, filename: str) -> None:
     """Full delete: files + all event_photos indexes + photos.json rebuild."""
     _delete_photo_files(app, filename)
+    _prune_event_indexes(app, {filename})
+    _rebuild_photos_json(app)
 
+
+def _delete_photos(app: Flask, filenames: list[str]) -> tuple[list[str], list[str]]:
+    """Delete many photos; event indexes and photos.json are rewritten once at the end.
+
+    Returns (deleted, failed).
+    """
+    deleted: list[str] = []
+    failed: list[str] = []
+    for name in dict.fromkeys(filenames):  # de-duplicate, keep order
+        try:
+            _delete_photo_files(app, name)
+            deleted.append(name)
+        except Exception:
+            logger.warning("Bulk delete failed for %r", name, exc_info=True)
+            failed.append(name)
+    if deleted:
+        _prune_event_indexes(app, set(deleted))
+        _rebuild_photos_json(app)
+    return deleted, failed
+
+
+def _prune_event_indexes(app: Flask, filenames: set[str]) -> None:
+    """Remove *filenames* from every data/event_photos/*.json (local + R2)."""
     event_photos_dir = _data_dir(app) / "event_photos"
     for f in event_photos_dir.glob("*.json"):
         try:
             data = json.loads(f.read_text())
-            if filename in data.get("photos", []):
-                data["photos"] = [p for p in data["photos"] if p != filename]
-                content = json.dumps(data)
-                f.write_text(content)
-                if os.environ.get("R2_ACCOUNT_ID"):
-                    try:
-                        upload_bytes_to_r2(
-                            f"data/event_photos/{f.stem}.json",
-                            content.encode(),
-                            "application/json",
-                        )
-                    except Exception:
-                        logger.warning("Failed to sync event_photos after delete", exc_info=True)
+            photos = data.get("photos", [])
+            kept = [p for p in photos if p not in filenames]
+            if len(kept) == len(photos):
+                continue
+            data["photos"] = kept
+            content = json.dumps(data)
+            f.write_text(content)
+            if os.environ.get("R2_ACCOUNT_ID"):
+                try:
+                    upload_bytes_to_r2(
+                        f"data/event_photos/{f.stem}.json",
+                        content.encode(),
+                        "application/json",
+                    )
+                except Exception:
+                    logger.warning("Failed to sync event_photos after delete", exc_info=True)
         except Exception:
-            logger.warning("Could not update %s while deleting photo", f, exc_info=True)
+            logger.warning("Could not update %s while deleting photos", f, exc_info=True)
 
-    _rebuild_photos_json(app)
+
+def _photo_scope_query(session, event_id: str | None, date: str | None):
+    """Photo query for a gallery scope: an event, one day, or everything."""
+    q = session.query(Photo)
+    if event_id:
+        return q.filter(Photo.event_id == event_id)
+    if date:
+        d     = datetime.date.fromisoformat(date)
+        start = datetime.datetime(d.year, d.month, d.day)
+        return q.filter(Photo.timestamp >= start, Photo.timestamp < start + datetime.timedelta(days=1))
+    return q
 
 
 def _get_event(app: Flask) -> str:
@@ -512,26 +550,32 @@ def create_app() -> Flask:
         event_type  = _get_event(app)
         date_filter = _get_date_filter(app)
         event_id    = request.args.get("event")
+        show_all    = request.args.get("all") == "1"
         # Auto-apply active event when no filter is specified
-        if not event_id and not request.args.get("date"):
+        if not event_id and not request.args.get("date") and not show_all:
             active = _get_active_event(app)
             if active:
                 return redirect(f"/gallery?event={active['id']}")
-        per_page    = 12
+        if show_all:
+            event_id, date_filter = None, None
+        per_page    = 24
         page        = max(1, request.args.get("page", 1, type=int))
-        img_label = _photo_label(app, _event_by_id(app, event_id))
-        event_record_dict = None
+        event_record_dict = _event_by_id(app, event_id)
+        if not event_record_dict:
+            event_id = None
+        # ?event= > ?date= > server-side date filter (same as /api/photos)
+        date_param = request.args.get("date")
+        try:
+            if date_param and not show_all:
+                datetime.date.fromisoformat(date_param)
+                date_filter = date_param
+        except ValueError:
+            pass
         if event_id:
-            event_record_dict = next((e for e in _get_events(app) if e["id"] == event_id), None)
+            date_filter = None
+        img_label = _photo_label(app, event_record_dict)
         with _Session() as session:
-            q = session.query(Photo)
-            if event_id and event_record_dict:
-                q = q.filter(Photo.event_id == event_id)
-            elif date_filter:
-                d     = datetime.date.fromisoformat(date_filter)
-                start = datetime.datetime(d.year, d.month, d.day)
-                end   = start + datetime.timedelta(days=1)
-                q = q.filter(Photo.timestamp >= start, Photo.timestamp < end)
+            q = _photo_scope_query(session, event_id, date_filter)
             total       = q.count()
             total_pages = max(1, (total + per_page - 1) // per_page)
             page        = min(page, total_pages)
@@ -551,7 +595,10 @@ def create_app() -> Flask:
                                total=total,
                                date_filter=date_filter,
                                event_id=event_id,
-                               event_record=event_record_dict)
+                               event_record=event_record_dict,
+                               show_all=show_all,
+                               events=_get_events(app) if is_admin() else [],
+                               cloud=bool(os.environ.get("R2_ACCOUNT_ID")))
 
     @app.route("/live-show")
     def live_show():
@@ -762,6 +809,39 @@ def create_app() -> Flask:
         except Exception as exc:
             logger.exception("Failed to delete photo %s", filename)
             return jsonify({"error": str(exc)}), 500
+
+    @app.route("/api/photos/bulk-delete", methods=["POST"])
+    def bulk_delete_photos():
+        """Admin: delete several photos at once.
+
+        Body: {"filenames": [...]} for a selection, or {"all": true, "event": id}
+        / {"all": true, "date": "YYYY-MM-DD"} / {"all": true} for every photo
+        in a gallery scope.
+        """
+        data = request.get_json(silent=True) or {}
+        if data.get("all") is True:
+            event_id = data.get("event") or None
+            date = data.get("date") or None
+            if event_id and not _event_by_id(app, event_id):
+                return jsonify({"error": "Event not found"}), 404
+            if date and not event_id:
+                try:
+                    datetime.date.fromisoformat(date)
+                except ValueError:
+                    return jsonify({"error": "Invalid date, expected YYYY-MM-DD"}), 400
+            with _Session() as session:
+                filenames = [p.filename for p in
+                             _photo_scope_query(session, event_id, None if event_id else date).all()]
+        else:
+            filenames = data.get("filenames")
+            if not isinstance(filenames, list) or not filenames \
+                    or not all(isinstance(f, str) for f in filenames):
+                return jsonify({"error": "Send a list of filenames, or all: true"}), 400
+            if len(filenames) > 1000:
+                return jsonify({"error": "At most 1000 photos per request"}), 400
+        deleted, failed = _delete_photos(app, filenames)
+        logger.info("Bulk delete: %d deleted, %d failed", len(deleted), len(failed))
+        return jsonify({"deleted": len(deleted), "failed": failed})
 
     @app.route("/admin/backfill-event-photos", methods=["POST"])
     def backfill_event_photos():
