@@ -1,10 +1,15 @@
-"""Camera abstraction with three tiers:
+"""Camera abstraction with four tiers:
   1. picamera2 — Raspberry Pi camera module (production)
-  2. cv2.VideoCapture — USB webcam or laptop camera (development)
-  3. Synthetic test pattern — no hardware at all (CI / design)
+  2. GStreamer (libcamerasrc / pipewiresrc) — libcamera-only laptop cameras
+     such as Intel IPU6 MIPI sensors that cv2 cannot open directly
+  3. cv2.VideoCapture — USB webcam or laptop camera (development)
+  4. Synthetic test pattern — no hardware at all (CI / design)
 """
 import io
 import logging
+import os
+import shutil
+import subprocess
 import threading
 import time
 
@@ -35,6 +40,9 @@ class Camera:
         self._running = False
         self._picam = None
         self._cap = None  # cv2.VideoCapture
+        self._gst: subprocess.Popen | None = None
+        self._gst_frame: bytes | None = None
+        self._gst_thread: threading.Thread | None = None
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -49,9 +57,11 @@ class Camera:
             self._picam.configure(config)
             self._picam.start()
             logger.info("picamera2 started (%dx%d)", self.width, self.height)
+        elif self._start_gstreamer():
+            pass
         elif _CV2:
             cap = cv2.VideoCapture(0)
-            if cap.isOpened():
+            if cap.isOpened() and cap.read()[0]:
                 cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
                 cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
                 self._cap = cap
@@ -77,6 +87,75 @@ class Camera:
         if self._cap:
             self._cap.release()
             self._cap = None
+        self._stop_gstreamer()
+
+    # ------------------------------------------------------------------
+    # GStreamer tier (libcamera cameras, e.g. Intel IPU6)
+    # ------------------------------------------------------------------
+
+    def _start_gstreamer(self) -> bool:
+        if not shutil.which("gst-launch-1.0") or not shutil.which("gst-inspect-1.0"):
+            return False
+        for source in ("libcamerasrc", "pipewiresrc"):
+            if subprocess.run(
+                ["gst-inspect-1.0", "--exists", source],
+                capture_output=True,
+            ).returncode != 0:
+                continue
+            cmd = [
+                "gst-launch-1.0", "-q", source, "!",
+                "videoconvert", "!", "videoscale", "!",
+                f"video/x-raw,width={self.width},height={self.height}", "!",
+                "jpegenc", "quality=90", "!", "fdsink", "fd=1",
+            ]
+            # libcamera's GPU (EGL) debayer fails on some drivers (e.g. NVIDIA)
+            # and silently produces no frames; CPU debayer works everywhere.
+            env = {**os.environ, "LIBCAMERA_SOFTISP_MODE": os.environ.get("LIBCAMERA_SOFTISP_MODE", "cpu")}
+            self._gst = subprocess.Popen(
+                cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0, env=env,
+            )
+            self._gst_thread = threading.Thread(target=self._gst_reader, daemon=True)
+            self._gst_thread.start()
+            deadline = time.time() + 8
+            while time.time() < deadline and self._gst.poll() is None:
+                if self._gst_frame is not None:
+                    logger.info("GStreamer %s started (%dx%d)", source, self.width, self.height)
+                    return True
+                time.sleep(0.1)
+            logger.warning("GStreamer %s produced no frames", source)
+            self._stop_gstreamer()
+        return False
+
+    def _gst_reader(self) -> None:
+        """Split the concatenated JPEG stream on SOI/EOI markers."""
+        proc = self._gst
+        buf = b""
+        while proc and proc.poll() is None:
+            chunk = proc.stdout.read(65536)
+            if not chunk:
+                break
+            buf += chunk
+            while True:
+                start = buf.find(b"\xff\xd8")
+                if start < 0:
+                    buf = b""
+                    break
+                end = buf.find(b"\xff\xd9", start + 2)
+                if end < 0:
+                    buf = buf[start:]
+                    break
+                self._gst_frame = buf[start:end + 2]
+                buf = buf[end + 2:]
+
+    def _stop_gstreamer(self) -> None:
+        if self._gst:
+            self._gst.terminate()
+            try:
+                self._gst.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self._gst.kill()
+            self._gst = None
+        self._gst_frame = None
 
     # ------------------------------------------------------------------
     # Frame capture loop
@@ -93,6 +172,8 @@ class Camera:
             time.sleep(0.033)  # ~30 fps
 
     def _capture_frame(self) -> bytes:
+        if self._gst is not None and self._gst_frame is not None:
+            return self._gst_frame
         img = self._capture_image()
         buf = io.BytesIO()
         img.save(buf, format="JPEG", quality=80)
@@ -124,6 +205,10 @@ class Camera:
             # capture, then automatically switch back to the video stream.
             still_config = self._picam.create_still_configuration()
             self._picam.switch_mode_and_capture_file(still_config, filepath)
+            return
+        elif self._gst is not None and self._gst_frame is not None:
+            with open(filepath, "wb") as f:
+                f.write(self._gst_frame)
             return
         elif self._cap is not None:
             ret, frame = self._cap.read()
