@@ -154,10 +154,10 @@ function setOnlineAccessUI(enabled, r2Configured) {
   const status = document.getElementById('online-access-status');
   if (enabled && !r2Configured) {
     status.textContent = 'R2 not configured';
-    status.style.color = '#8b1a1a';
+    status.classList.add('warn');
   } else {
     status.textContent = enabled ? 'Cloud upload active' : 'Local storage only';
-    status.style.color = '';
+    status.classList.remove('warn');
   }
   const bulkBtn = document.getElementById('bulk-upload-btn');
   if (bulkBtn) bulkBtn.disabled = !r2Configured;
@@ -268,10 +268,10 @@ function setRemovalModeUI(mode, rembgAvail) {
   const status = document.getElementById('removal-mode-status');
   if (mode === 'ai' && !rembgAvail) {
     status.textContent = 'AI unavailable';
-    status.style.color = '#8b1a1a';
+    status.classList.add('warn');
   } else {
     status.textContent = mode === 'ai' ? 'AI mode' : 'Green screen';
-    status.style.color = '';
+    status.classList.remove('warn');
   }
 }
 
@@ -595,36 +595,31 @@ function copyEventLink(id) {
   }
 }
 
-// ── Sticky section nav: built from the section headings ──────────────────
-(function buildAdminNav() {
-  const container = document.querySelector('.admin-container');
-  if (!container) return;
-  const headings = Array.from(container.querySelectorAll('.section-heading > strong'));
-  if (!headings.length) return;
-  const nav = document.createElement('nav');
-  nav.className = 'admin-nav';
-  nav.setAttribute('aria-label', 'Settings sections');
-  const links = headings.map(h => {
-    const row = h.closest('.d-flex') || h.parentElement;
-    const id  = 'sec-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    row.id = id;
-    row.classList.add('admin-section-anchor');
-    const a = document.createElement('a');
-    a.href = '#' + id;
-    a.textContent = h.textContent.trim();
-    nav.appendChild(a);
-    return { a, row };
-  });
-  container.prepend(nav);
-  // Highlight the section currently in view
-  const obs = new IntersectionObserver(entries => {
-    entries.forEach(e => {
-      if (!e.isIntersecting) return;
-      links.forEach(l => l.a.classList.toggle('active', l.row === e.target));
-    });
-  }, { rootMargin: '-10% 0px -80% 0px' });
-  links.forEach(l => obs.observe(l.row));
+// ── Sidebar pages: Event · Booth · Sharing · Appearance · System ─────────
+(function pages() {
+  const links = Array.from(document.querySelectorAll('.side-nav a[data-page]'));
+  const pageEls = Array.from(document.querySelectorAll('.page[data-page]'));
+  const names = pageEls.map(p => p.dataset.page);
+  function show(name) {
+    if (!names.includes(name)) name = names[0];
+    pageEls.forEach(p => p.classList.toggle('active', p.dataset.page === name));
+    links.forEach(a => a.classList.toggle('active', a.dataset.page === name));
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  show(location.hash.slice(1));
 })();
+
+// ── Sidebar "active event" indicator ─────────────────────────────────────
+async function loadActiveEventChip() {
+  try {
+    const ev = await fetch('/api/events/active').then(r => r.json());
+    const chip = document.getElementById('active-event-chip');
+    chip.classList.toggle('on', !!ev);
+    document.getElementById('active-event-name').textContent = ev ? ev.name : 'No active event';
+  } catch (_) {}
+}
+loadActiveEventChip();
 
 // ── Enter key saves single-field settings (same as clicking Save) ────────
 [['label-input', 'label-save-btn'], ['qr-url-input', 'qr-url-save-btn'],
@@ -760,6 +755,7 @@ loadBoothBackgroundsAdmin();
     const r = await orig.apply(this, args);
     loadStartScreenAdmin();
     loadBoothBackgroundsAdmin();
+    loadActiveEventChip();
     return r;
   };
 });

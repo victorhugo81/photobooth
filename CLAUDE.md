@@ -359,20 +359,20 @@ time, selected by `body[data-screen]`.
 
 ## Admin Page (`/admin`)
 
-Settings sections in order:
+Sidebar + card layout (`admin.html`, `admin.css`, Inter font, no Bootstrap). Five
+pages switched client-side by URL hash (`#event`, `#booth`, `#sharing`,
+`#appearance`, `#system`); all sections stay in the DOM, so `admin.js` loads
+everything once. Sidebar shows the active event (`/api/events/active`).
 
-1. **Events** — create named events, activate/stop, copy share links
-1a. **Start Screen** — background image behind "Tap anywhere to start" (per active event, or default)
-1b. **Booth Backgrounds** — tick up to 3 backgrounds guests may choose (per active event, or default)
-2. **Event Type** — decorative gallery/live-show colour theme and emoji
-3. **Photo Label** — text stamped on captured photos
-4. **Background Removal** — Green Screen or AI Remove (persisted, applies to all captures)
-5. **QR Code URL** — base URL appended with `?event=<id>` (or `?date=`) for the live-show QR
-6. **Online Access** — Yes (upload to R2) or No (local only); bulk-upload button when R2 configured
-7. **Date Filter** — restrict gallery + live-show to a specific day (overridden by event filter)
-8. **UI Theme** — Dark / White / Luxury / Black Rose
-9. **Upload Images** — upload custom background images
-10. **Environment Configuration** — edit `.env` file from the browser
+| Page           | Cards                                                                 |
+|----------------|-----------------------------------------------------------------------|
+| **Event**      | Events (create / activate / stop / copy link) · Photo label           |
+| **Booth**      | Start screen · Guest backgrounds (max 3) · Background removal · Image library (upload) |
+| **Sharing**    | QR code link · Cloud upload (+ collapsible Maintenance: bulk upload, rebuild index) · Date filter |
+| **Appearance** | Colour theme (UI theme) · Gallery decoration (decorative event type)  |
+| **System**     | Security (Admin PIN) · Cloudflare R2 · Links · Server — one "Save system settings" button writes `.env` |
+
+Element IDs used by `admin.js` are unchanged from the old single-column layout.
 
 ## File Layout
 

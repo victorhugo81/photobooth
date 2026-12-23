@@ -3,333 +3,388 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
   <title>Settings — Photobooth</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
 </head>
-<body class="theme-{{ ui_theme }}">
+<body class="theme-{{ ui_theme }} admin-body">
 
-<header class="site-header">
-  <div class="film-line"></div>
-  <div class="site-title">PHOTOBOOTH</div>
-  <div class="site-subtitle">SETTINGS</div>
-  <div class="film-line bottom"></div>
+<div class="admin-shell">
 
-  <div class="header-actions">
-    {% if gallery_url %}
-    <a href="{{ gallery_url }}" target="_blank" rel="noopener">Gallery</a>
-    {% endif %}
-    <a href="/gallery">Gallery</a>
-    <a href="/">← Photobooth</a>
-    {% if admin_pin_set %}<a href="/logout">Log out</a>{% endif %}
-  </div>
-</header>
-
-<div class="container admin-container pb-5">
-  {% if not admin_pin_set %}
-  <div class="admin-warning" role="alert">
-    <strong>Settings are not protected.</strong> Anyone on this network can open this page
-    and change or delete things. Set an <em>Admin PIN</em> under
-    <a href="#sec-environment-configuration">Environment Configuration</a>.
-  </div>
-  {% endif %}
-
-  <!-- Event Management -->
-  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-    <span class="section-heading"><strong>Events</strong></span>
-    <span id="events-status" class="section-status"></span>
-  </div>
-  <div class="label-editor mb-2">
-    <input id="event-name-input" type="text" maxlength="100" placeholder="Event name (e.g. Smith Wedding)" class="label-input">
-  </div>
-  <div class="label-editor">
-    <input id="event-date-input" type="date" class="label-input">
-    <button id="event-create-btn" class="label-save-btn">+ Create</button>
-  </div>
-  <p class="label-hint">Creating an event activates it — photos taken while it is active are tagged to it. Share the event link so guests see only their photos.</p>
-  <div id="events-list" class="mt-3"></div>
-
-  <hr class="section-divider">
-
-  <!-- Start screen background -->
-  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-    <span class="section-heading"><strong>Start Screen</strong></span>
-    <span id="start-screen-scope" class="section-status"></span>
-  </div>
-  <p class="label-hint mb-3" style="margin-top:-0.5rem">Background behind “Tap anywhere to start” on the booth. Saved for the active event — or as the default when no event is active. Add your own images under <a href="#sec-upload-images">Upload Images</a>.</p>
-  <div id="start-bg-grid" class="start-bg-grid"></div>
-
-  <hr class="section-divider">
-
-  <!-- Backgrounds guests can choose on the booth -->
-  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-    <span class="section-heading"><strong>Booth Backgrounds</strong></span>
-    <span id="booth-bg-scope" class="section-status"></span>
-  </div>
-  <p class="label-hint mb-3" style="margin-top:-0.5rem">Tick up to <strong>3</strong> backgrounds guests can choose from on the booth. Only these are shown. With one ticked, it is used automatically; with none, the picker is skipped and photos are taken as-is. Saved for the active event — or as the default.</p>
-  <div class="d-flex gap-2 mb-2">
-    <button id="booth-bg-none" class="label-save-btn">Clear</button>
-    <span id="booth-bg-count" class="label-hint align-self-center ms-2"></span>
-  </div>
-  <div id="booth-bg-grid" class="start-bg-grid"></div>
-
-  <hr class="section-divider">
-
-  <!-- Event selector -->
-  <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-    <span class="section-heading"><strong>Event Type</strong></span>
-  </div>
-  <p class="label-hint mb-3" style="margin-top:-0.5rem">Decoration for the Gallery and Live Show pages — background pattern, colours and header emoji.</p>
-  <div id="event-grid" class="event-grid">
-    <button class="event-btn" data-event="default">
-      <span class="event-swatch event-swatch-default"></span>
-      <span class="event-label">Default</span>
-    </button>
-    <button class="event-btn" data-event="christmas">
-      <span class="event-swatch event-swatch-christmas"></span>
-      <span class="event-label">Christmas</span>
-    </button>
-    <button class="event-btn" data-event="birthday">
-      <span class="event-swatch event-swatch-birthday"></span>
-      <span class="event-label">Birthday</span>
-    </button>
-    <button class="event-btn" data-event="graduation">
-      <span class="event-swatch event-swatch-graduation"></span>
-      <span class="event-label">Graduation</span>
-    </button>
-    <button class="event-btn" data-event="wedding">
-      <span class="event-swatch event-swatch-wedding"></span>
-      <span class="event-label">Wedding</span>
-    </button>
-    <button class="event-btn" data-event="girls_birthday">
-      <span class="event-swatch event-swatch-girls-birthday"></span>
-      <span class="event-label">Girl's Birthday</span>
-    </button>
-    <button class="event-btn" data-event="boys_birthday">
-      <span class="event-swatch event-swatch-boys-birthday"></span>
-      <span class="event-label">Boy's Birthday</span>
-    </button>
-    <button class="event-btn" data-event="new_years">
-      <span class="event-swatch event-swatch-new-years"></span>
-      <span class="event-label">New Year's</span>
-    </button>
-    <button class="event-btn" data-event="halloween">
-      <span class="event-swatch event-swatch-halloween"></span>
-      <span class="event-label">Halloween</span>
-    </button>
-    <button class="event-btn" data-event="fourth_of_july">
-      <span class="event-swatch event-swatch-fourth-of-july"></span>
-      <span class="event-label">4th of July</span>
-    </button>
-  </div>
-
-  <hr class="section-divider">
-
-  <!-- Photo label editor -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>Photo Label</strong></span>
-  </div>
-  <div class="label-editor">
-    <input id="label-input" type="text" maxlength="80" placeholder="PHOTOBOOTH" class="label-input">
-    <button id="label-save-btn" class="label-save-btn">Save</button>
-  </div>
-  <p class="label-hint">Appears on every photo next to the date — e.g. "Mikkel's Birthday"</p>
-
-  <hr class="section-divider">
-
-  <!-- Background Removal -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>Background Removal</strong></span>
-    <span id="removal-mode-status" class="section-status"></span>
-  </div>
-  <div class="event-grid">
-    <button class="event-btn" id="removal-greenscreen-btn" data-mode="greenscreen">
-      <span class="event-label">Green Screen</span>
-    </button>
-    <button class="event-btn" id="removal-ai-btn" data-mode="ai">
-      <span class="event-label">AI Remove</span>
-    </button>
-  </div>
-  <p class="label-hint">Green Screen requires a physical green screen. AI Remove works on any background but is slower.</p>
-
-  <hr class="section-divider">
-
-  <!-- QR Code URL -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>QR Code URL</strong></span>
-  </div>
-  <div class="label-editor">
-    <input id="qr-url-input" type="url" maxlength="512" placeholder="https://…" class="label-input">
-    <button id="qr-url-save-btn" class="label-save-btn">Save</button>
-  </div>
-  <p class="label-hint">Set this to your Live Show URL (e.g. <code>http://192.168.1.x:5000/live-show</code>). When an event is active the event link is appended; otherwise today's date is used. Leave blank to hide the QR.</p>
-
-  <hr class="section-divider">
-
-  <!-- Online Access -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>Online Access</strong></span>
-    <span id="online-access-status" class="section-status"></span>
-  </div>
-  <div class="event-grid">
-    <button class="event-btn" id="online-yes-btn" data-access="yes">
-      <span class="event-label">Yes — Upload to Cloud</span>
-    </button>
-    <button class="event-btn" id="online-no-btn" data-access="no">
-      <span class="event-label">No — Local Only</span>
-    </button>
-  </div>
-  <p class="label-hint">When enabled, captured photos are automatically uploaded to your configured Cloudflare R2 bucket and can be shared via the share page.</p>
-
-  <button id="bulk-upload-btn" class="label-save-btn bulk-upload-btn" disabled>
-    &#x2191; Upload Local Photos to Cloud
-  </button>
-  <p class="label-hint">Uploads all locally stored photos to R2. Useful after switching from local-only mode, or after reconnecting R2.</p>
-
-  <button id="rebuild-photos-json-btn" class="label-save-btn bulk-upload-btn">
-    &#x21BB; Rebuild photos.json from events
-  </button>
-  <p class="label-hint">Rebuilds photos.json from the event photo index files. Removes stale entries for deleted photos.</p>
-
-  <hr class="section-divider">
-
-  <!-- Date Filter -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>Date Filter</strong></span>
-    <span id="date-filter-status" class="section-status"></span>
-  </div>
-  <div class="label-editor">
-    <input id="date-filter-input" type="date" class="label-input">
-    <button id="date-filter-save-btn" class="label-save-btn">Apply</button>
-    <button id="date-filter-clear-btn" class="label-save-btn">Clear</button>
-  </div>
-  <p class="label-hint">Only show photos from this date in Gallery and Live Show. Clear to show all.</p>
-
-  <hr class="section-divider">
-
-  <!-- UI Theme selector -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>UI Theme</strong></span>
-  </div>
-  <p class="label-hint mb-3" style="margin-top:-0.5rem">Base colour scheme for every page, including this one. Event Type decorations sit on top of it.</p>
-  <div id="theme-grid" class="event-grid">
-    <button class="event-btn theme-btn" data-theme="dark">
-      <span class="event-swatch theme-swatch-dark"></span>
-      <span class="event-label">Dark</span>
-    </button>
-    <button class="event-btn theme-btn" data-theme="white">
-      <span class="event-swatch theme-swatch-white"></span>
-      <span class="event-label">White</span>
-    </button>
-    <button class="event-btn theme-btn" data-theme="luxury">
-      <span class="event-swatch theme-swatch-luxury"></span>
-      <span class="event-label">Luxury</span>
-    </button>
-    <button class="event-btn theme-btn" data-theme="black-rose">
-      <span class="event-swatch theme-swatch-black-rose"></span>
-      <span class="event-label">Black Rose</span>
-    </button>
-  </div>
-
-  <hr class="section-divider">
-
-  <!-- Upload zone -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading"><strong>Upload Images</strong></span>
-  </div>
-  <div id="upload-zone" onclick="document.getElementById('file-input').click()">
-    <div class="upload-icon">&#128247;</div>
-    <h5>Drop images here or click to upload</h5>
-    <p>JPG &middot; PNG &middot; WEBP &nbsp;&mdash;&nbsp; up to 20 MB each &nbsp;&mdash;&nbsp; multiple files OK</p>
-    <input type="file" id="file-input" accept="image/*" multiple hidden>
-  </div>
-
-  <div id="upload-progress" class="mt-3">
-    <div class="progress">
-      <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+  <!-- ── Sidebar ─────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.5 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.5L15 4H9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      <div>
+        <div class="brand-name">Photobooth</div>
+        <div class="brand-sub">Settings</div>
+      </div>
     </div>
-    <p id="progress-label" class="text-center mt-1"></p>
-  </div>
 
-  <!-- Grid -->
-  <div class="d-flex align-items-center justify-content-between mb-3">
-    <span class="section-heading">Images</span>
-    <span id="bg-count"></span>
-  </div>
+    <div class="active-event-chip" id="active-event-chip" title="Active event">
+      <span class="dot"></span><span id="active-event-name">No active event</span>
+    </div>
 
-  <div id="bg-grid" class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3"></div>
+    <nav class="side-nav" aria-label="Settings pages">
+      <a href="#event" data-page="event">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Event
+      </a>
+      <a href="#booth" data-page="booth">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Booth
+      </a>
+      <a href="#sharing" data-page="sharing">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="14" y="4" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="14" width="6" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 14h2v2M20 14v6h-6v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        Sharing
+      </a>
+      <a href="#appearance" data-page="appearance">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.7-.4-1 .3-2.3 1.5-2.3H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/></svg>
+        Appearance
+      </a>
+      <a href="#system" data-page="system">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        System
+        {% if not admin_pin_set %}<span class="nav-alert" title="Admin PIN not set">!</span>{% endif %}
+      </a>
+    </nav>
 
-  <p id="empty-msg" class="text-center mt-5">No backgrounds yet</p>
+    <div class="side-footer">
+      <a href="/" class="side-link">&#8599; Open booth</a>
+      <a href="/gallery" class="side-link">&#8599; Gallery</a>
+      <a href="/live-show" class="side-link">&#8599; Live show</a>
+      {% if gallery_url %}<a href="{{ gallery_url }}" class="side-link" target="_blank" rel="noopener">&#8599; Photoslide</a>{% endif %}
+      {% if admin_pin_set %}<a href="/logout" class="side-link logout">Log out</a>{% endif %}
+    </div>
+  </aside>
 
-  <hr class="section-divider">
+  <!-- ── Main ────────────────────────────────────────────────────────── -->
+  <main class="main">
 
-  <!-- Environment Configuration -->
-  <div class="d-flex align-items-center justify-content-between mb-1">
-    <span class="section-heading"><strong>Environment Configuration</strong></span>
-    <span id="env-status" class="section-status"></span>
-  </div>
-  <p class="label-hint mb-3">Written to <code>.env</code> on disk. Restart the app for changes to take effect.</p>
+    {% if not admin_pin_set %}
+    <div class="banner banner-warn" role="alert">
+      <strong>Settings are not protected.</strong>
+      Anyone on this network can open this page and change or delete things.
+      <a href="#system">Set an Admin PIN &rarr;</a>
+    </div>
+    {% endif %}
 
-  <div class="env-group-label">Cloudflare R2</div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Account ID</span>
-    <input id="env-R2_ACCOUNT_ID" type="text" class="label-input" autocomplete="off">
-  </div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Access Key ID</span>
-    <input id="env-R2_ACCESS_KEY_ID" type="text" class="label-input" autocomplete="off">
-  </div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Secret Key</span>
-    <input id="env-R2_SECRET_ACCESS_KEY" type="password" class="label-input" autocomplete="new-password">
-    <button type="button" id="env-secret-toggle" class="label-save-btn" title="Show / hide">&#128065;</button>
-  </div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Bucket Name</span>
-    <input id="env-R2_BUCKET_NAME" type="text" class="label-input" autocomplete="off">
-  </div>
-  <div class="label-editor mb-4">
-    <span class="env-label">Public URL</span>
-    <input id="env-R2_PUBLIC_URL" type="url" class="label-input" placeholder="https://pub-….r2.dev">
-  </div>
+    <!-- ════════════════ EVENT ════════════════ -->
+    <section class="page" data-page="event">
+      <header class="page-head">
+        <h1>Event</h1>
+        <p>Run a named event, share its private gallery, and label every photo.</p>
+      </header>
 
-  <div class="env-group-label">Share Site</div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Share Site URL</span>
-    <input id="env-SHARE_SITE_URL" type="url" class="label-input" placeholder="https://…">
-  </div>
-  <div class="label-editor mb-4">
-    <span class="env-label">Photoslide URL</span>
-    <input id="env-PHOTOSLIDE_URL" type="url" class="label-input" placeholder="https://…">
-  </div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Events</h2>
+            <p>Creating an event activates it. Photos taken while it's active are tagged to it, and its share link shows only those photos.</p>
+          </div>
+          <span id="events-status" class="status-chip"></span>
+        </div>
+        <div class="form-row">
+          <div class="field grow">
+            <label for="event-name-input">Event name</label>
+            <input id="event-name-input" type="text" maxlength="100" placeholder="e.g. Smith Wedding" class="label-input">
+          </div>
+          <div class="field">
+            <label for="event-date-input">Date</label>
+            <input id="event-date-input" type="date" class="label-input">
+          </div>
+          <div class="field field-btn">
+            <button id="event-create-btn" class="btn btn-primary">Create event</button>
+          </div>
+        </div>
+        <div id="events-list" class="event-list"></div>
+      </div>
 
-  <div class="env-group-label">Security</div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Admin PIN</span>
-    <input id="env-ADMIN_PIN" type="password" class="label-input" inputmode="numeric" autocomplete="new-password" placeholder="4–12 digits">
-  </div>
-  <p class="label-hint">Protects this page and all changes. Takes effect immediately. To remove the PIN, delete <code>ADMIN_PIN</code> from <code>.env</code> and restart.</p>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Photo label</h2>
+            <p>Printed on every photo above the date — e.g. “Mikkel's Birthday”.</p>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field grow">
+            <input id="label-input" type="text" maxlength="80" placeholder="PHOTOBOOTH" class="label-input" aria-label="Photo label">
+          </div>
+          <button id="label-save-btn" class="btn btn-secondary">Save</button>
+        </div>
+      </div>
+    </section>
 
-  <div class="env-group-label">Flask Server</div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Environment</span>
-    <input id="env-FLASK_ENV" type="text" class="label-input" placeholder="production">
-  </div>
-  <div class="label-editor mb-2">
-    <span class="env-label">Host</span>
-    <input id="env-FLASK_RUN_HOST" type="text" class="label-input" placeholder="0.0.0.0">
-  </div>
-  <div class="label-editor mb-4">
-    <span class="env-label">Port</span>
-    <input id="env-FLASK_RUN_PORT" type="text" class="label-input" placeholder="5000">
-  </div>
+    <!-- ════════════════ BOOTH ════════════════ -->
+    <section class="page" data-page="booth">
+      <header class="page-head">
+        <h1>Booth</h1>
+        <p>What guests see on the booth screen. Saved for the active event — or as the default when no event is active.</p>
+      </header>
 
-  <button id="env-save-btn" class="label-save-btn">Save to .env</button>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Start screen</h2>
+            <p>Background behind “Tap anywhere to start”.</p>
+          </div>
+          <span id="start-screen-scope" class="status-chip"></span>
+        </div>
+        <div id="start-bg-grid" class="tile-grid"></div>
+      </div>
 
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Guest backgrounds</h2>
+            <p>Choose up to 3 that guests can pick from. With one, it's used automatically; with none, the picker is skipped.</p>
+          </div>
+          <span id="booth-bg-scope" class="status-chip"></span>
+        </div>
+        <div class="toolbar">
+          <span id="booth-bg-count" class="muted"></span>
+          <button id="booth-bg-none" class="btn btn-ghost btn-sm">Clear selection</button>
+        </div>
+        <div id="booth-bg-grid" class="tile-grid"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Background removal</h2>
+            <p>Green Screen needs a physical green backdrop. AI Remove works anywhere but is slower.</p>
+          </div>
+          <span id="removal-mode-status" class="status-chip"></span>
+        </div>
+        <div class="segmented">
+          <button class="event-btn" id="removal-greenscreen-btn" data-mode="greenscreen"><span class="event-label">Green Screen</span></button>
+          <button class="event-btn" id="removal-ai-btn" data-mode="ai"><span class="event-label">AI Remove</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Image library</h2>
+            <p>Your background images. Upload here, then choose them above.</p>
+          </div>
+          <span id="bg-count" class="status-chip"></span>
+        </div>
+        <div id="upload-zone" onclick="document.getElementById('file-input').click()" role="button" tabindex="0">
+          <svg class="upload-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <div class="upload-title">Drop images here or <u>browse</u></div>
+          <div class="upload-sub">JPG, PNG or WEBP · up to 20 MB each · multiple files OK</div>
+          <input type="file" id="file-input" accept="image/*" multiple hidden>
+        </div>
+        <div id="upload-progress">
+          <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+          <p id="progress-label"></p>
+        </div>
+        <div id="bg-grid" class="lib-grid"></div>
+        <p id="empty-msg">No images yet</p>
+      </div>
+    </section>
+
+    <!-- ════════════════ SHARING ════════════════ -->
+    <section class="page" data-page="sharing">
+      <header class="page-head">
+        <h1>Sharing</h1>
+        <p>How guests get their photos.</p>
+      </header>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>QR code link</h2>
+            <p>Your Live Show address, e.g. <code>http://192.168.1.x:5000/live-show</code>. The event (or today's date) is added automatically. Leave blank to use this device's address.</p>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field grow">
+            <input id="qr-url-input" type="url" maxlength="512" placeholder="https://…" class="label-input" aria-label="QR code URL">
+          </div>
+          <button id="qr-url-save-btn" class="btn btn-secondary">Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Cloud upload</h2>
+            <p>Upload photos to your Cloudflare R2 bucket after each capture so guests can download them anywhere.</p>
+          </div>
+          <span id="online-access-status" class="status-chip"></span>
+        </div>
+        <div class="segmented">
+          <button class="event-btn" id="online-yes-btn" data-access="yes"><span class="event-label">Upload to cloud</span></button>
+          <button class="event-btn" id="online-no-btn" data-access="no"><span class="event-label">Local only</span></button>
+        </div>
+
+        <details class="maintenance">
+          <summary>Maintenance</summary>
+          <div class="maint-row">
+            <div>
+              <div class="maint-title">Upload local photos</div>
+              <div class="muted">Push photos saved while offline to R2.</div>
+            </div>
+            <button id="bulk-upload-btn" class="btn btn-secondary btn-sm" disabled>&#x2191; Upload</button>
+          </div>
+          <div class="maint-row">
+            <div>
+              <div class="maint-title">Rebuild photo index</div>
+              <div class="muted">Rebuild photos.json from event indexes; removes stale entries.</div>
+            </div>
+            <button id="rebuild-photos-json-btn" class="btn btn-secondary btn-sm">&#x21BB; Rebuild</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Date filter</h2>
+            <p>Show only one day's photos in the Gallery and Live Show. An active event's link overrides this.</p>
+          </div>
+          <span id="date-filter-status" class="status-chip"></span>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <input id="date-filter-input" type="date" class="label-input" aria-label="Date">
+          </div>
+          <button id="date-filter-save-btn" class="btn btn-secondary">Apply</button>
+          <button id="date-filter-clear-btn" class="btn btn-ghost">Show all</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════ APPEARANCE ════════════════ -->
+    <section class="page" data-page="appearance">
+      <header class="page-head">
+        <h1>Appearance</h1>
+        <p>Colours and decoration across the app.</p>
+      </header>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Colour theme</h2>
+            <p>Base colours for every page, including this one.</p>
+          </div>
+        </div>
+        <div id="theme-grid" class="chip-grid">
+          <button class="event-btn theme-btn" data-theme="dark"><span class="event-swatch theme-swatch-dark"></span><span class="event-label">Dark</span></button>
+          <button class="event-btn theme-btn" data-theme="white"><span class="event-swatch theme-swatch-white"></span><span class="event-label">White</span></button>
+          <button class="event-btn theme-btn" data-theme="luxury"><span class="event-swatch theme-swatch-luxury"></span><span class="event-label">Luxury</span></button>
+          <button class="event-btn theme-btn" data-theme="black-rose"><span class="event-swatch theme-swatch-black-rose"></span><span class="event-label">Black Rose</span></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Gallery decoration</h2>
+            <p>Pattern, colours and header emoji for the Gallery and Live Show pages.</p>
+          </div>
+        </div>
+        <div id="event-grid" class="chip-grid">
+          <button class="event-btn" data-event="default"><span class="event-swatch event-swatch-default"></span><span class="event-label">Default</span></button>
+          <button class="event-btn" data-event="christmas"><span class="event-swatch event-swatch-christmas"></span><span class="event-label">Christmas</span></button>
+          <button class="event-btn" data-event="birthday"><span class="event-swatch event-swatch-birthday"></span><span class="event-label">Birthday</span></button>
+          <button class="event-btn" data-event="graduation"><span class="event-swatch event-swatch-graduation"></span><span class="event-label">Graduation</span></button>
+          <button class="event-btn" data-event="wedding"><span class="event-swatch event-swatch-wedding"></span><span class="event-label">Wedding</span></button>
+          <button class="event-btn" data-event="girls_birthday"><span class="event-swatch event-swatch-girls-birthday"></span><span class="event-label">Girl's Birthday</span></button>
+          <button class="event-btn" data-event="boys_birthday"><span class="event-swatch event-swatch-boys-birthday"></span><span class="event-label">Boy's Birthday</span></button>
+          <button class="event-btn" data-event="new_years"><span class="event-swatch event-swatch-new-years"></span><span class="event-label">New Year's</span></button>
+          <button class="event-btn" data-event="halloween"><span class="event-swatch event-swatch-halloween"></span><span class="event-label">Halloween</span></button>
+          <button class="event-btn" data-event="fourth_of_july"><span class="event-swatch event-swatch-fourth-of-july"></span><span class="event-label">4th of July</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ════════════════ SYSTEM ════════════════ -->
+    <section class="page" data-page="system">
+      <header class="page-head">
+        <h1>System</h1>
+        <p>Security, storage and server settings, saved to <code>.env</code>. The PIN applies immediately; other changes need an app restart.</p>
+      </header>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Security</h2>
+            <p>A PIN protects this page and every change. To remove it, delete <code>ADMIN_PIN</code> from <code>.env</code> and restart.</p>
+          </div>
+          <span class="status-chip {% if admin_pin_set %}ok{% else %}warn{% endif %}">{% if admin_pin_set %}PIN set{% else %}No PIN{% endif %}</span>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="env-ADMIN_PIN">Admin PIN</label>
+            <input id="env-ADMIN_PIN" type="password" class="label-input" inputmode="numeric" autocomplete="new-password" placeholder="4–12 digits">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Cloudflare R2</h2>
+            <p>Leave Account ID empty to run in local-only mode. Saved keys are never shown — leave a field blank to keep it.</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field"><label for="env-R2_ACCOUNT_ID">Account ID</label><input id="env-R2_ACCOUNT_ID" type="text" class="label-input" autocomplete="off"></div>
+          <div class="field"><label for="env-R2_BUCKET_NAME">Bucket name</label><input id="env-R2_BUCKET_NAME" type="text" class="label-input" autocomplete="off"></div>
+          <div class="field"><label for="env-R2_ACCESS_KEY_ID">Access key ID</label><input id="env-R2_ACCESS_KEY_ID" type="text" class="label-input" autocomplete="off"></div>
+          <div class="field">
+            <label for="env-R2_SECRET_ACCESS_KEY">Secret access key</label>
+            <div class="input-group">
+              <input id="env-R2_SECRET_ACCESS_KEY" type="password" class="label-input" autocomplete="new-password">
+              <button type="button" id="env-secret-toggle" class="btn btn-ghost btn-icon" title="Show / hide" aria-label="Show or hide secret">&#128065;</button>
+            </div>
+          </div>
+          <div class="field span-2"><label for="env-R2_PUBLIC_URL">Public URL</label><input id="env-R2_PUBLIC_URL" type="url" class="label-input" placeholder="https://pub-….r2.dev"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Links</h2>
+            <p>Optional external pages.</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field"><label for="env-SHARE_SITE_URL">Share site URL</label><input id="env-SHARE_SITE_URL" type="url" class="label-input" placeholder="https://…"></div>
+          <div class="field"><label for="env-PHOTOSLIDE_URL">Photoslide URL</label><input id="env-PHOTOSLIDE_URL" type="url" class="label-input" placeholder="https://…"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Server</h2>
+            <p>Used when the app starts.</p>
+          </div>
+        </div>
+        <div class="field-grid three">
+          <div class="field"><label for="env-FLASK_ENV">Environment</label><input id="env-FLASK_ENV" type="text" class="label-input" placeholder="production"></div>
+          <div class="field"><label for="env-FLASK_RUN_HOST">Host</label><input id="env-FLASK_RUN_HOST" type="text" class="label-input" placeholder="0.0.0.0"></div>
+          <div class="field"><label for="env-FLASK_RUN_PORT">Port</label><input id="env-FLASK_RUN_PORT" type="text" class="label-input" placeholder="5000"></div>
+        </div>
+      </div>
+
+      <div class="save-bar">
+        <span id="env-status" class="muted"></span>
+        <button id="env-save-btn" class="btn btn-primary">Save system settings</button>
+      </div>
+    </section>
+
+  </main>
 </div>
 
 <div id="toast-container"></div>
