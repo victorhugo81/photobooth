@@ -546,7 +546,6 @@ def create_app() -> Flask:
 
     @app.route("/gallery")
     def gallery():
-        share_site_url = os.environ.get("SHARE_SITE_URL", "").rstrip("/")
         event_type  = _get_event(app)
         date_filter = _get_date_filter(app)
         event_id    = request.args.get("event")
@@ -586,7 +585,6 @@ def create_app() -> Flask:
             photos_data = [p.to_dict() for p in rows]
         return render_template("gallery.html",
                                photos=photos_data,
-                               share_site_url=share_site_url,
                                event=event_type,
                                img_label=img_label,
                                ui_theme=_get_ui_theme(app),
@@ -619,21 +617,6 @@ def create_app() -> Flask:
                                img_label=img_label,
                                ui_theme=_get_ui_theme(app),
                                qr_url=show_qr)
-
-    @app.route("/photos")
-    def photos():
-        share_site_url = os.environ.get("SHARE_SITE_URL", "").rstrip("/")
-        event = _get_event(app)
-        img_label = _photo_label(app)
-        with _Session() as session:
-            rows = session.query(Photo).order_by(Photo.timestamp.desc()).all()
-            photos_data = [p.to_dict() for p in rows]
-        return render_template("photos.html",
-                               photos=photos_data,
-                               share_site_url=share_site_url,
-                               event=event,
-                               img_label=img_label,
-                               ui_theme=_get_ui_theme(app))
 
     @app.route("/photo/<path:filename>")
     def photo_detail(filename):

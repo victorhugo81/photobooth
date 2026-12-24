@@ -1,6 +1,6 @@
 """Generate sample background images for the green-screen feature.
 
-Run once from inside pi_app/:
+Run once from the repo root (writes to static/backgrounds/):
     uv run python create_sample_backgrounds.py
 """
 from pathlib import Path

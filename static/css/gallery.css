@@ -311,20 +311,6 @@ body.event-fourth_of_july {
   color: var(--muted);
 }
 
-
-/* ── Empty state ── */
-#empty-msg {
-  font-family: 'Bebas Neue', sans-serif;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-}
-
-/* ── Scrapbook grid: extra row gap for tape strips ── */
-.gallery-grid {
-  row-gap: 2.8rem !important;
-  padding: 1rem 1.25rem 2rem; /* room for tilted cards so they don't hang off the edge */
-}
-
 /* ── Column: elevate on hover so card isn't clipped by siblings ── */
 .col {
   position: relative;
@@ -334,30 +320,6 @@ body.event-fourth_of_july {
   z-index: 20;
   transition: z-index 0s, opacity 1.2s ease;
 }
-
-/* ── Per-card delete button ── */
-.photo-delete-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 25;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(160, 20, 20, 0.82);
-  color: #fff;
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.18s, background 0.15s;
-}
-.col:hover .photo-delete-btn { opacity: 1; }
-.photo-delete-btn:hover { background: rgba(180, 10, 10, 1); }
 
 /* ── Scrapbook photo card ── */
 .photo-card {
@@ -429,29 +391,7 @@ body.event-fourth_of_july {
   .col:nth-child(5n+5) .photo-card { transform: rotate(-0.8deg); }
 }
 
-.photo-card-body { display: none; }
-.photo-card-body:not(:empty) {
-  display: block;
-  padding: 0.35rem 0.5rem 0.45rem;
-  background: #fff;
-}
-
-.photo-date {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.65rem;
-  font-style: italic;
-  color: #666;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── Pagination ── */
-.gallery-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
-}
-
+/* ── Prev / next buttons (photo page) ── */
 .page-btn {
   font-family: 'Bebas Neue', sans-serif;
   font-size: 0.85rem;
@@ -468,23 +408,6 @@ a.page-btn:hover { color: var(--accent); border-color: var(--accent); }
   opacity: 0.35;
   cursor: default;
   pointer-events: none;
-}
-
-.page-info {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.8rem;
-  font-style: italic;
-  color: var(--muted);
-}
-
-/* ── Gallery page container ── */
-.gallery-container { max-width: 1400px; }
-
-/* ── Gallery empty state ── */
-.gallery-empty {
-  color: var(--muted);
-  font-family: 'Bebas Neue', sans-serif;
-  letter-spacing: .1em;
 }
 
 /* ── Photo detail page ── */
