@@ -97,6 +97,7 @@ app after changing R2 credentials.
 | `SHARE_SITE_URL`       | No       | URL of the share site (no trailing slash)     |
 | `PHOTOSLIDE_URL`       | No       | Optional gallery link in the header           |
 | `ADMIN_PIN`            | Recommended | 4–12 digit PIN for the admin page          |
+| `SHARE_PIN_SECRET`     | No          | Lets the photo website check event PINs (same value as the Worker's secret) |
 | `FLASK_ENV`            | No       | `production` or `development`                 |
 | `FLASK_RUN_HOST`       | No       | Bind address (default `0.0.0.0`)              |
 | `FLASK_RUN_PORT`       | No       | Port (default `5000`)                         |
@@ -239,8 +240,11 @@ unlocked for 12 hours. Five wrong PINs lock that device out for 60 seconds.
   plain text — the copy of `events.json` synced to R2 doesn't reveal them.
 - Set an admin PIN too: without one, anyone can open Settings and change an
   event's PIN.
-- Not covered: photos uploaded to R2 are at public URLs, so anyone with a photo's
-  exact link (or your external share site) can still open it.
+- **Photo website:** the photoshow site asks for the same PIN through its gallery
+  Worker. Set **Admin → System → Website PIN secret** (Generate), put the same
+  value in the Worker, then re-enter each event's PIN (badge: "Website ✓").
+  Full steps: `photoshow/worker/README.md`. Until the bucket's public r2.dev
+  access is turned off, anyone with a photo's exact R2 link can still open it.
 - Events created before this feature have no PIN until you set one with **Edit**.
 
 ## Development Notes

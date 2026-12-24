@@ -457,7 +457,7 @@ const ENV_KEYS = [
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   'R2_BUCKET_NAME', 'R2_PUBLIC_URL', 'SHARE_SITE_URL',
   'PHOTOSLIDE_URL', 'FLASK_ENV', 'FLASK_RUN_HOST', 'FLASK_RUN_PORT',
-  'ADMIN_PIN',
+  'ADMIN_PIN', 'SHARE_PIN_SECRET',
 ];
 
 async function loadEnv() {
@@ -557,6 +557,11 @@ function renderEvents(events) {
         ${ev.has_pin
           ? '<span class="event-record-pin" title="Guests need the PIN to see this event\'s photos">&#128274; PIN</span>'
           : '<span class="event-record-pin warn" title="Anyone with the link can see this event\'s photos — click Edit to set a PIN">No PIN</span>'}
+        ${ev.website_lock === 'on'
+          ? '<span class="event-record-pin" title="Your photo website asks for this PIN too">Website &#10003;</span>'
+          : ev.website_lock === 'needs_pin'
+            ? '<span class="event-record-pin warn" title="The website keeps this event locked until you re-enter its PIN (Edit → New PIN)">Website: re-enter PIN</span>'
+            : ''}
       </div>
       <div class="event-record-actions">
         ${ev.active
@@ -858,4 +863,15 @@ loadBoothBackgroundsAdmin();
     if (name === 'loadEvents') loadLabel();
     return r;
   };
+});
+
+// ── Website PIN secret: generate a random value to paste into the Worker ──
+document.getElementById('share-secret-gen')?.addEventListener('click', () => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const el = document.getElementById('env-SHARE_PIN_SECRET');
+  el.type = 'text';
+  el.value = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+  el.select();
+  toast('Copy this into the Worker’s SHARE_PIN_SECRET, then save system settings', 'success');
 });

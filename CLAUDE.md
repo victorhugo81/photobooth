@@ -121,6 +121,7 @@ require a restart to fully take effect.
 | `SHARE_SITE_URL`       | URL of the deployed share site (no trailing slash)   |
 | `PHOTOSLIDE_URL`       | Optional gallery link shown in the header            |
 | `ADMIN_PIN`            | 4–12 digit PIN protecting admin + all changes        |
+| `SHARE_PIN_SECRET`     | Shared with the photo website's gallery Worker (32–128 chars; Admin → System → Generate) |
 | `FLASK_ENV`            | `production` or `development`                        |
 | `FLASK_RUN_HOST`       | Bind address (default `0.0.0.0`)                     |
 | `FLASK_RUN_PORT`       | Port (default `5000`)                                |
@@ -214,8 +215,15 @@ never the hash (`_public_event`).
 - The booth browser that took a photo may always show it (`captures` in session).
 - Bypass only for a real operator session (`is_operator()`); open mode (no
   `ADMIN_PIN`) does **not** bypass event PINs. Wrong PINs: 5 → 60 s lockout per IP.
-- Not covered: public R2 object URLs (`R2_PUBLIC_URL/…jpg`) and the external share
-  site read R2 directly — anyone with an exact photo URL can still open it.
+- **Photo website (photoshow) lock:** with `SHARE_PIN_SECRET` set, `_set_event_pin()` also
+  stores `share_pin_hash` = HMAC-SHA256(SHARE_PIN_SECRET, `"<id>:<pin>"`), which the gallery
+  Worker in `../photoshow/worker/` checks (must stay byte-for-byte the same as
+  `hmacHex` there). Admin badge from `website_lock`: `on` / `needs_pin` (PIN set before the
+  secret — re-enter it) / `off` (no secret). The lock is only real once the bucket's public
+  r2.dev access is disabled (photoshow `worker/README.md`).
+- Booth pages show the local copy of each photo (`_display_url()`), so they keep working
+  with a private bucket. A capture adds the photo to its event index *before*
+  `photos.json`, so the Worker never lists a protected photo publicly.
 - Events created before this have no PIN ("No PIN" badge in admin) and stay open
   until one is set via Edit.
 
@@ -311,7 +319,7 @@ survive Pi reboots.
 
 | File                  | Contents                                                        |
 |-----------------------|-----------------------------------------------------------------|
-| `events.json`         | `[{id, name, date, active, created_at, label, pin_hash, start_background, booth_backgrounds}, …]` (newest first) |
+| `events.json`         | `[{id, name, date, active, created_at, label, pin_hash, share_pin_hash, start_background, booth_backgrounds}, …]` (newest first) |
 | `start_screen.json`   | `{ "background": "<bg id>", "backgrounds": [ids] }` — start screen + booth backgrounds when no event active |
 | `event.json`          | `{ "event": "default" }` — decorative event type               |
 | `label.json`          | `{ "text": "PHOTOBOOTH" }` — default label (events without their own) |

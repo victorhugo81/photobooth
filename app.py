@@ -1,4 +1,6 @@
 import datetime
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -44,10 +46,10 @@ _ENV_KEYS = (
     "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY",
     "R2_BUCKET_NAME", "R2_PUBLIC_URL", "SHARE_SITE_URL",
     "PHOTOSLIDE_URL", "FLASK_ENV", "FLASK_RUN_HOST", "FLASK_RUN_PORT",
-    "ADMIN_PIN",
+    "ADMIN_PIN", "SHARE_PIN_SECRET",
 )
 # Never sent back to the browser; an empty value on save means "keep current"
-_SECRET_ENV_KEYS = {"R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "ADMIN_PIN"}
+_SECRET_ENV_KEYS = {"R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "ADMIN_PIN", "SHARE_PIN_SECRET"}
 
 _VALID_EVENTS = {
     "default", "christmas", "birthday", "graduation", "wedding",
@@ -216,10 +218,52 @@ def _photo_scope_query(session, event_id: str | None, date: str | None,
 
 
 def _public_event(ev: dict) -> dict:
-    """Event record as sent to the browser: never the PIN hash."""
-    out = {k: v for k, v in ev.items() if k != "pin_hash"}
+    """Event record as sent to the browser: never the PIN hashes.
+
+    ``website_lock``: "on" (the share-site Worker can check this event's PIN),
+    "needs_pin" (secret configured but the PIN was set before it — re-enter it),
+    "off" (no SHARE_PIN_SECRET) or "none" (event has no PIN).
+    """
+    out = {k: v for k, v in ev.items() if k not in ("pin_hash", "share_pin_hash")}
     out["has_pin"] = bool(ev.get("pin_hash"))
+    if not ev.get("pin_hash"):
+        out["website_lock"] = "none"
+    elif not _share_pin_secret():
+        out["website_lock"] = "off"
+    else:
+        out["website_lock"] = "on" if ev.get("share_pin_hash") else "needs_pin"
     return out
+
+
+def _share_pin_secret() -> str:
+    return (os.environ.get("SHARE_PIN_SECRET") or "").strip()
+
+
+def _set_event_pin(ev: dict, pin: str) -> None:
+    """Store the PIN hashes: one for the booth, one the share-site Worker can check.
+
+    share_pin_hash = HMAC-SHA256(SHARE_PIN_SECRET, "<id>:<pin>") — must match
+    photoshow/worker/src/index.js.
+    """
+    ev["pin_hash"] = hash_event_pin(ev["id"], pin)
+    secret = _share_pin_secret()
+    if secret:
+        ev["share_pin_hash"] = hmac.new(secret.encode(), f"{ev['id']}:{pin}".encode(),
+                                        hashlib.sha256).hexdigest()
+    else:
+        ev.pop("share_pin_hash", None)
+
+
+def _display_url(photo: dict) -> dict:
+    """Prefer the booth's local copy for showing a photo (keeps booth pages working
+    when the R2 bucket is private); falls back to the stored R2 URL."""
+    key = photo.get("filename", "")
+    if photo.get("r2_url", "").startswith("/photos/"):
+        return photo
+    local = safe_photo_path(Path(__file__).parent / "templates" / "photos", key)
+    if local is not None and local.exists():
+        photo = dict(photo, r2_url=f"/photos/{key}")
+    return photo
 
 
 def _locked_event_ids(app: Flask) -> set[str]:
@@ -620,7 +664,7 @@ def create_app() -> Flask:
                             .offset((page - 1) * per_page)
                             .limit(per_page)
                             .all())
-            photos_data = [p.to_dict() for p in rows]
+            photos_data = [_display_url(p.to_dict()) for p in rows]
         return render_template("gallery.html",
                                photos=photos_data,
                                share_site_url=share_site_url,
@@ -667,7 +711,7 @@ def create_app() -> Flask:
         img_label = _photo_label(app)
         with _Session() as session:
             rows = session.query(Photo).order_by(Photo.timestamp.desc()).all()
-            photos_data = [p.to_dict() for p in rows]
+            photos_data = [_display_url(p.to_dict()) for p in rows]
         return render_template("photos.html",
                                photos=photos_data,
                                share_site_url=share_site_url,
@@ -684,7 +728,7 @@ def create_app() -> Flask:
             photo = session.query(Photo).filter(Photo.filename == filename).first()
             if not photo:
                 return "Photo not found", 404
-            photo_data = photo.to_dict()
+            photo_data = _display_url(photo.to_dict())
         if not _photo_visible(app, filename, photo_data["event_id"]):
             return redirect(_unlock_url(photo_data["event_id"]))
         # Share URL only available when the photo is stored in R2 (not local)
@@ -782,8 +826,8 @@ def create_app() -> Flask:
             "active": True,
             "created_at": datetime.datetime.utcnow().isoformat(),
             "label": label,
-            "pin_hash": hash_event_pin(new_id, pin),
         }
+        _set_event_pin(new_ev, pin)
         events.insert(0, new_ev)
         _save_events(app, events)
         return jsonify(_public_event(new_ev)), 201
@@ -835,7 +879,7 @@ def create_app() -> Flask:
         if pin:  # blank → keep the current PIN
             if not EVENT_PIN_RE.match(pin):
                 return jsonify({"error": "Event PIN must be 4–8 digits"}), 400
-            target["pin_hash"] = hash_event_pin(event_id, pin)
+            _set_event_pin(target, pin)
         _save_events(app, events)
         # Keep the per-event photo index (used by the share site) in step.
         if _event_photos_path(app, event_id).exists():
@@ -969,7 +1013,7 @@ def create_app() -> Flask:
             result = _run_capture(app, theme_id, background_id)
             # Single-use token so the guest can Retake (delete) this photo only
             remember_capture(result["filename"])
-            return jsonify(dict(result, delete_token=issue_delete_token(result["filename"])))
+            return jsonify(dict(_display_url(result), delete_token=issue_delete_token(result["filename"])))
         except Exception as exc:
             logger.exception("Capture failed")
             return jsonify({"error": str(exc)}), 500
@@ -1234,7 +1278,7 @@ def create_app() -> Flask:
         with _Session() as session:
             q = _photo_scope_query(session, event_id, date_filter, _locked_event_ids(app))
             rows = q.order_by(Photo.timestamp.desc()).limit(500).all()
-            return jsonify([p.to_dict() for p in rows])
+            return jsonify([_display_url(p.to_dict()) for p in rows])
 
     @app.route("/capabilities")
     def capabilities():
@@ -1268,6 +1312,9 @@ def create_app() -> Flask:
         new_pin = str(data.get("ADMIN_PIN") or "").strip()
         if new_pin and not re.fullmatch(r"\d{4,12}", new_pin):
             return jsonify({"error": "Admin PIN must be 4–12 digits"}), 400
+        new_secret = str(data.get("SHARE_PIN_SECRET") or "").strip()
+        if new_secret and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", new_secret):
+            return jsonify({"error": "Website PIN secret must be 32–128 letters/digits — use Generate"}), 400
         try:
             if not env_path.exists():
                 env_path.touch(mode=0o600)
@@ -1348,8 +1395,6 @@ def _run_capture(
     if online_access:
         try:
             r2_url = upload_photo(str(local_path), r2_key)
-            local_photos_json = str(_data_dir(app) / "photos.json")
-            update_photos_json(r2_key, local_path=local_photos_json)
         except Exception as exc:
             logger.warning("R2 upload failed for %s: %s", r2_key, exc)
             r2_url = f"/photos/{r2_key}"
@@ -1393,6 +1438,15 @@ def _run_capture(
             _append_to_event_photos(app, active_event_id, r2_key)
         except Exception:
             logger.warning("Failed to update event photo index for %s", active_event_id, exc_info=True)
+
+    # 8. Only now list it in the public photos.json: the share-site Worker hides a
+    #    PIN-protected event's photos by reading its event index, so the index must
+    #    already contain the photo when photos.json first mentions it.
+    if online_access and not upload_error:
+        try:
+            update_photos_json(r2_key, local_path=str(_data_dir(app) / "photos.json"))
+        except Exception:
+            logger.warning("Failed to update photos.json for %s", r2_key, exc_info=True)
 
     result = {
         "filename": r2_key,

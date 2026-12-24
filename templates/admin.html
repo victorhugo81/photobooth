@@ -335,6 +335,14 @@
             <label for="env-ADMIN_PIN">Admin PIN</label>
             <input id="env-ADMIN_PIN" type="password" class="label-input" inputmode="numeric" autocomplete="new-password" placeholder="4–12 digits">
           </div>
+          <div class="field span-2">
+            <label for="env-SHARE_PIN_SECRET">Website PIN secret</label>
+            <div class="input-group">
+              <input id="env-SHARE_PIN_SECRET" type="password" class="label-input" autocomplete="off" spellcheck="false" placeholder="not set">
+              <button type="button" id="share-secret-gen" class="btn btn-secondary">Generate</button>
+            </div>
+            <p class="field-hint">Lets your photo website (the gallery Worker) check event PINs. Put the same value in the Worker's <code>SHARE_PIN_SECRET</code>, save, then re-enter each event's PIN once.</p>
+          </div>
         </div>
       </div>
 
