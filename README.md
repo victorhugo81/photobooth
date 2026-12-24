@@ -12,7 +12,6 @@ a real-time live show on a second screen.
 - **Background replacement** — Green Screen (chroma-key) or AI Remove (rembg); admin picks up to 3 backgrounds guests may choose from
 - **Photo frame themes** — Classic polaroid (script label + date), Birthday, Vintage
 - **Events** — create, edit and switch between named events (e.g. "Smith Wedding"); photos are tagged to the active event, and each event has its own private link, photo label, start screen and backgrounds
-- **Event PIN** — every event has a guest PIN; guests enter it before they can see the event's photos
 - **Gallery** — clean photo grid with a full-screen viewer; admins can select photos or delete all of an event's photos in one go
 - **Live Show page** — full-screen 3×2 grid for a second screen, auto-cycles with new photos
 - **QR code** — shown after each capture and on the Live Show page; links to the active event
@@ -31,7 +30,6 @@ a real-time live show on a second screen.
 | `/photo/<file>`      | Single photo detail with download                                |
 | `/admin`             | Settings panel                                                   |
 | `/login`             | Operator PIN pad (when `ADMIN_PIN` is set)                       |
-| `/event/<id>/unlock` | Guest PIN pad for an event's photos                              |
 
 `/gallery` and `/live-show` accept `?event=evt_abc123` (and `?date=YYYY-MM-DD`).
 When an event is active the app redirects to include it automatically.
@@ -97,7 +95,6 @@ app after changing R2 credentials.
 | `SHARE_SITE_URL`       | No       | URL of the share site (no trailing slash)     |
 | `PHOTOSLIDE_URL`       | No       | Optional gallery link in the header           |
 | `ADMIN_PIN`            | Recommended | 4–12 digit PIN for the admin page          |
-| `SHARE_PIN_SECRET`     | No          | Lets the photo website check event PINs (same value as the Worker's secret) |
 | `FLASK_ENV`            | No       | `production` or `development`                 |
 | `FLASK_RUN_HOST`       | No       | Bind address (default `0.0.0.0`)              |
 | `FLASK_RUN_PORT`       | No       | Port (default `5000`)                         |
@@ -126,17 +123,14 @@ private gallery.
 
 **Workflow:**
 
-1. Go to **Admin → Event**, enter a name, date and **guest PIN** (4–8 digits,
-   required), and optionally a photo label. Click **Create event**. The event is
-   activated immediately — all photos taken while it's active are tagged to it.
-   Write the PIN down: it's stored scrambled, so it can't be shown again later
-   (you can set a new one).
+1. Go to **Admin → Event**, enter a name and date, and optionally a photo label.
+   Click **Create event**. The event is activated immediately — all photos taken
+   while it's active are tagged to it.
 2. Click **Copy Link** to get a shareable URL like
    `http://192.168.1.x:5000/live-show?event=evt_abc123`, or let guests scan the
    QR code on the booth.
-3. Tell guests the PIN. They enter it once per device and then see only their
-   event's photos.
-4. Use **Edit** on an event row to change its name, date, photo label or PIN.
+3. Guests who open the link see only their event's photos.
+4. Use **Edit** on an event row to change its name, date or photo label.
 5. When the event is over, click **Stop**, or create a new event (which
    activates automatically and deactivates the previous one).
 
@@ -226,26 +220,6 @@ own last photo, and view the gallery and live show.
 
 The PIN keeps guests out of settings; it is not a substitute for keeping the booth
 on a trusted network.
-
-### Event PINs
-
-Each event has a guest PIN. Guests who open the event's gallery, live show or a
-photo page — by link or QR — get a PIN pad first; their device then stays
-unlocked for 12 hours. Five wrong PINs lock that device out for 60 seconds.
-
-- The booth always shows each guest their own photo on the review/share screens.
-- Protected events' photos are left out of the date and "All photos" views until
-  unlocked. An operator logged in with the admin PIN sees everything.
-- PINs are stored as a keyed hash (keyed with `instance/secret_key`), never as
-  plain text — the copy of `events.json` synced to R2 doesn't reveal them.
-- Set an admin PIN too: without one, anyone can open Settings and change an
-  event's PIN.
-- **Photo website:** the photoshow site asks for the same PIN through its gallery
-  Worker. Set **Admin → System → Website PIN secret** (Generate), put the same
-  value in the Worker, then re-enter each event's PIN (badge: "Website ✓").
-  Full steps: `photoshow/worker/README.md`. Until the bucket's public r2.dev
-  access is turned off, anyone with a photo's exact R2 link can still open it.
-- Events created before this feature have no PIN until you set one with **Edit**.
 
 ## Development Notes
 

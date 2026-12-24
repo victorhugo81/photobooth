@@ -457,7 +457,7 @@ const ENV_KEYS = [
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY',
   'R2_BUCKET_NAME', 'R2_PUBLIC_URL', 'SHARE_SITE_URL',
   'PHOTOSLIDE_URL', 'FLASK_ENV', 'FLASK_RUN_HOST', 'FLASK_RUN_PORT',
-  'ADMIN_PIN', 'SHARE_PIN_SECRET',
+  'ADMIN_PIN',
 ];
 
 async function loadEnv() {
@@ -554,14 +554,6 @@ function renderEvents(events) {
         <span class="event-record-date">${escHtml(ev.date)}</span>
         ${ev.label ? `<span class="event-record-label" title="Photo label">“${escHtml(ev.label)}”</span>` : ''}
         ${ev.active ? '<span class="event-record-badge">Active</span>' : ''}
-        ${ev.has_pin
-          ? '<span class="event-record-pin" title="Guests need the PIN to see this event\'s photos">&#128274; PIN</span>'
-          : '<span class="event-record-pin warn" title="Anyone with the link can see this event\'s photos — click Edit to set a PIN">No PIN</span>'}
-        ${ev.website_lock === 'on'
-          ? '<span class="event-record-pin" title="Your photo website asks for this PIN too">Website &#10003;</span>'
-          : ev.website_lock === 'needs_pin'
-            ? '<span class="event-record-pin warn" title="The website keeps this event locked until you re-enter its PIN (Edit → New PIN)">Website: re-enter PIN</span>'
-            : ''}
       </div>
       <div class="event-record-actions">
         ${ev.active
@@ -579,24 +571,21 @@ document.getElementById('event-create-btn').addEventListener('click', async () =
   const name = document.getElementById('event-name-input').value.trim();
   const date = document.getElementById('event-date-input').value;
   const label = document.getElementById('event-label-input').value.trim();
-  const pin = document.getElementById('event-pin-input').value.trim();
   if (!name) { toast('Enter an event name', 'error'); return; }
   if (!date) { toast('Pick a date', 'error'); return; }
-  if (!/^\d{4,8}$/.test(pin)) { toast('Enter a guest PIN of 4–8 digits', 'error'); document.getElementById('event-pin-input').focus(); return; }
   try {
     const resp = await fetch('/api/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, date, label, pin }),
+      body: JSON.stringify({ name, date, label }),
     });
     const data = await resp.json();
     if (resp.ok) {
       document.getElementById('event-name-input').value = '';
       document.getElementById('event-date-input').value = '';
       document.getElementById('event-label-input').value = '';
-      document.getElementById('event-pin-input').value = '';
       await loadEvents();
-      toast(`Created & activated: ${data.name} — share the PIN with your guests`, 'success');
+      toast(`Created & activated: ${data.name}`, 'success');
     } else {
       toast(data.error || 'Failed to create event', 'error');
     }
@@ -619,7 +608,6 @@ function editEvent(id) {
       <input type="text" class="label-input event-edit-name" maxlength="100" aria-label="Event name">
       <input type="date" class="label-input event-edit-date" aria-label="Event date">
       <input type="text" class="label-input event-edit-label" maxlength="80" aria-label="Photo label">
-      <input type="text" class="label-input event-edit-pin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="New guest PIN">
     </div>
     <div class="event-record-actions">
       <button class="btn-primary btn-sm event-edit-save">Save</button>
@@ -631,8 +619,6 @@ function editEvent(id) {
   nameIn.value = ev.name;
   dateIn.value = ev.date;
   labelIn.value = ev.label || '';
-  const pinIn = row.querySelector('.event-edit-pin');
-  pinIn.placeholder = ev.has_pin ? 'New PIN (blank = keep)' : 'Set a guest PIN';
   labelIn.placeholder = `Photo label — default: ${labelState?.default || 'PHOTOBOOTH'}`;
   nameIn.focus();
   nameIn.select();
@@ -642,13 +628,11 @@ function editEvent(id) {
     const date = dateIn.value;
     if (!name) { toast('Enter an event name', 'error'); nameIn.focus(); return; }
     if (!date) { toast('Pick a date', 'error'); dateIn.focus(); return; }
-    const pin = pinIn.value.trim();
-    if (pin && !/^\d{4,8}$/.test(pin)) { toast('PIN must be 4–8 digits', 'error'); pinIn.focus(); return; }
     try {
       const resp = await fetch(`/api/events/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, date, label: labelIn.value.trim(), pin }),
+        body: JSON.stringify({ name, date, label: labelIn.value.trim() }),
       });
       const data = await resp.json();
       if (resp.ok) { await loadEvents(); toast(`Saved: ${data.name}`, 'success'); }
@@ -863,15 +847,4 @@ loadBoothBackgroundsAdmin();
     if (name === 'loadEvents') loadLabel();
     return r;
   };
-});
-
-// ── Website PIN secret: generate a random value to paste into the Worker ──
-document.getElementById('share-secret-gen')?.addEventListener('click', () => {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  const el = document.getElementById('env-SHARE_PIN_SECRET');
-  el.type = 'text';
-  el.value = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
-  el.select();
-  toast('Copy this into the Worker’s SHARE_PIN_SECRET, then save system settings', 'success');
 });

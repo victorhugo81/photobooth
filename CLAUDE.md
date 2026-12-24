@@ -4,7 +4,6 @@ Flask app that runs on a Raspberry Pi (or any machine for development). Controls
 the camera, applies photo frame themes, optionally uploads photos to Cloudflare R2,
 generates a QR code, and displays a live MJPEG preview. Includes a full admin UI,
 a gallery with bulk delete, a single-photo detail page, and a full-screen live-show display.
-Each event has a required guest PIN that protects its photos.
 
 ## Tech Stack
 
@@ -55,12 +54,11 @@ redirect automatically to include `?event=<active-id>`.
 | GET    | `/api/events`                   | List all event records (admin)                                   |
 | GET    | `/api/events/active`            | Public: `{id, name}` of the active event, or null                |
 | GET/POST | `/login`                      | Operator PIN pad (only when `ADMIN_PIN` is set)                  |
-| GET/POST | `/event/<id>/unlock`          | Guest PIN pad for a PIN-protected event (`?next=` local path)    |
 | GET    | `/logout`                       | End admin session                                                |
-| POST   | `/api/events`                   | Create event `{name, date, pin, label?}` (PIN 4–8 digits, required) — activates immediately |
+| POST   | `/api/events`                   | Create event `{name, date, label?}` — activates immediately      |
 | POST   | `/api/events/<id>/activate`     | Set event as active (deactivates all others)                     |
 | POST   | `/api/events/deactivate`        | Deactivate all events (no active event)                          |
-| PATCH  | `/api/events/<id>`              | Edit event `{name?, date?, label?, pin?}` (blank pin keeps it); also updates its `event_photos/<id>.json` |
+| PATCH  | `/api/events/<id>`              | Edit event `{name?, date?, label?}`; also updates its `event_photos/<id>.json` |
 | DELETE | `/api/events/<id>`              | Delete event (must be inactive first)                            |
 | DELETE | `/api/photos/<path:filename>`   | Delete photo from SQLite, local disk, and R2                     |
 | POST   | `/api/photos/bulk-delete`       | Admin: `{filenames:[…]}` or `{all:true, event?|date?}` → `{deleted, failed}` |
@@ -91,8 +89,8 @@ redirect automatically to include `?event=<active-id>`.
 
 **Admin PIN (`auth.py`).** When `ADMIN_PIN` is set, a `before_request` hook
 requires a logged-in session (`/login` PIN pad, 12 h, `SameSite=Lax`) for `/admin`,
-`GET /api/env`, `GET /api/events`, and every non-GET route except `/capture`,
-`DELETE /api/photos/…` and the guest event-PIN pad `/event/<id>/unlock`. Guests may delete only the photo they just took, using the
+`GET /api/env`, `GET /api/events`, and every non-GET route except `/capture` and
+`DELETE /api/photos/…`. Guests may delete only the photo they just took, using the
 single-use `delete_token` returned by `/capture` (15 min TTL, not stored in
 `/status`). Login is rate-limited (5 failures → 60 s lockout per IP). Session key
 lives in `instance/secret_key` (or `SECRET_KEY` env). With `ADMIN_PIN` empty,
@@ -121,7 +119,6 @@ require a restart to fully take effect.
 | `SHARE_SITE_URL`       | URL of the deployed share site (no trailing slash)   |
 | `PHOTOSLIDE_URL`       | Optional gallery link shown in the header            |
 | `ADMIN_PIN`            | 4–12 digit PIN protecting admin + all changes        |
-| `SHARE_PIN_SECRET`     | Shared with the photo website's gallery Worker (32–128 chars; Admin → System → Generate) |
 | `FLASK_ENV`            | `production` or `development`                        |
 | `FLASK_RUN_HOST`       | Bind address (default `0.0.0.0`)                     |
 | `FLASK_RUN_PORT`       | Port (default `5000`)                                |
@@ -198,34 +195,6 @@ Events associate photos with a named session and generate a private gallery link
   that link see only photos tagged to that event — no cross-event leakage.
 - The post-capture QR and the live-show QR both encode the event link when an event is active.
 - If no QR URL base is configured in admin, `/qr-image` auto-uses `{request.url_root}live-show`.
-
-### Event PIN (guest access)
-
-Every new event needs a 4–8 digit **guest PIN**. Stored as `pin_hash` =
-HMAC-SHA256(app secret key, `"<id>:<pin>"`) — never plaintext, and useless without
-`instance/secret_key` (so the R2 copy of `events.json` can't be brute-forced; losing
-the key makes PINs fail closed — reset them in Edit). API responses send `has_pin`,
-never the hash (`_public_event`).
-
-- `/gallery?event=`, `/live-show?event=`, `/photo/<f>` of a locked event redirect to
-  `/event/<id>/unlock`; `/api/photos?event=` and local `/photos/<f>` return 403;
-  `/status` returns `{}`. Unlocked event ids live in the session (`events_ok`).
-- Day / "all" listings (`/gallery`, `/api/photos`) leave out locked events' photos
-  (`_photo_scope_query(..., hide_events)`), and bulk "delete all" matches that view.
-- The booth browser that took a photo may always show it (`captures` in session).
-- Bypass only for a real operator session (`is_operator()`); open mode (no
-  `ADMIN_PIN`) does **not** bypass event PINs. Wrong PINs: 5 → 60 s lockout per IP.
-- **Photo website (photoshow) lock:** with `SHARE_PIN_SECRET` set, `_set_event_pin()` also
-  stores `share_pin_hash` = HMAC-SHA256(SHARE_PIN_SECRET, `"<id>:<pin>"`), which the gallery
-  Worker in `../photoshow/worker/` checks (must stay byte-for-byte the same as
-  `hmacHex` there). Admin badge from `website_lock`: `on` / `needs_pin` (PIN set before the
-  secret — re-enter it) / `off` (no secret). The lock is only real once the bucket's public
-  r2.dev access is disabled (photoshow `worker/README.md`).
-- Booth pages show the local copy of each photo (`_display_url()`), so they keep working
-  with a private bucket. A capture adds the photo to its event index *before*
-  `photos.json`, so the Worker never lists a protected photo publicly.
-- Events created before this have no PIN ("No PIN" badge in admin) and stay open
-  until one is set via Edit.
 
 ## Online Access & Storage
 
@@ -319,7 +288,7 @@ survive Pi reboots.
 
 | File                  | Contents                                                        |
 |-----------------------|-----------------------------------------------------------------|
-| `events.json`         | `[{id, name, date, active, created_at, label, pin_hash, share_pin_hash, start_background, booth_backgrounds}, …]` (newest first) |
+| `events.json`         | `[{id, name, date, active, created_at, label, start_background, booth_backgrounds}, …]` (newest first) |
 | `start_screen.json`   | `{ "background": "<bg id>", "backgrounds": [ids] }` — start screen + booth backgrounds when no event active |
 | `event.json`          | `{ "event": "default" }` — decorative event type               |
 | `label.json`          | `{ "text": "PHOTOBOOTH" }` — default label (events without their own) |
@@ -413,7 +382,7 @@ everything once. Sidebar shows the active event (`/api/events/active`).
 
 | Page           | Cards                                                                 |
 |----------------|-----------------------------------------------------------------------|
-| **Event**      | Events (create with guest PIN / edit name+date+label+PIN inline / activate / stop / copy link) · Photo label (active event's, else default)           |
+| **Event**      | Events (create / edit name+date+label inline / activate / stop / copy link) · Photo label (active event's, else default)           |
 | **Booth**      | Start screen · Guest backgrounds (max 3) · Background removal · Image library (upload) |
 | **Sharing**    | QR code link · Cloud upload (+ collapsible Maintenance: bulk upload, rebuild index) · Date filter |
 | **Appearance** | Colour theme (UI theme) · Gallery decoration (decorative event type)  |
@@ -445,7 +414,7 @@ photobooth/               ← repo root
 │   ├── gallery.html      Photo gallery: grid, lightbox, admin select / delete all
 │   ├── live-show.html    Full-screen live display
 │   ├── photo.html        Single-photo detail view
-│   ├── login.html        PIN pad — operator login and guest event unlock
+│   ├── login.html        Operator PIN pad (admin login)
 │   └── data/             Persisted settings JSON files (incl. events.json)
 ├── static/
 │   ├── css/

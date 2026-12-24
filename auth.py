@@ -22,10 +22,8 @@ import threading
 import time
 from pathlib import Path
 
-import hashlib
-
-from flask import (Flask, current_app, jsonify, redirect, render_template,
-                   request, session, url_for)
+from flask import (Flask, jsonify, redirect, render_template, request,
+                   session, url_for)
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +34,7 @@ _PHOTO_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}/photo_[A-Za-z0-9_-]+\.jpg$")
 _ADMIN_GET_ENDPOINTS = {"admin", "get_env_route", "list_events"}
 
 # State-changing endpoints guests are allowed to call
-_PUBLIC_WRITE_ENDPOINTS = {"capture", "delete_photo_route", "login", "event_unlock"}
+_PUBLIC_WRITE_ENDPOINTS = {"capture", "delete_photo_route", "login"}
 
 # ── Login rate limiting ──────────────────────────────────────────────────────
 _MAX_FAILS = 5
@@ -56,62 +54,6 @@ def admin_pin() -> str:
 
 def is_admin() -> bool:
     return not admin_pin() or bool(session.get("admin"))
-
-
-# ── Event PINs (guest access to an event's photos) ───────────────────────────
-# Stored on the event record as ``pin_hash`` = HMAC-SHA256(secret_key,
-# "<event id>:<pin>"). events.json is synced to R2, and a plain hash of a 4–8
-# digit PIN could be brute-forced instantly; keyed with the local secret key it
-# can't. A browser that enters the PIN gets the event id in its session.
-EVENT_PIN_RE = re.compile(r"^\d{4,8}$")
-_MAX_REMEMBERED_CAPTURES = 10
-
-
-def is_operator() -> bool:
-    """Logged in with the real Admin PIN (open mode doesn't count: with no
-    ADMIN_PIN anyone is "admin", which must not bypass event PINs)."""
-    return bool(admin_pin()) and bool(session.get("admin"))
-
-
-def hash_event_pin(event_id: str, pin: str) -> str:
-    key = str(current_app.secret_key).encode()
-    return hmac.new(key, f"{event_id}:{pin}".encode(), hashlib.sha256).hexdigest()
-
-
-def check_event_pin(event: dict, pin: str) -> bool:
-    stored = event.get("pin_hash") or ""
-    return bool(stored) and hmac.compare_digest(stored, hash_event_pin(event["id"], pin.strip()))
-
-
-def event_unlocked(event: dict | None) -> bool:
-    """May this browser see *event*'s photos?"""
-    if not event or not event.get("pin_hash") or is_operator():
-        return True
-    return event["id"] in session.get("events_ok", [])
-
-
-def unlock_event(event_id: str) -> None:
-    ok = [e for e in session.get("events_ok", []) if e != event_id]
-    session["events_ok"] = (ok + [event_id])[-20:]
-    session.permanent = True
-
-
-def remember_capture(key: str) -> None:
-    """The booth browser that took a photo may always show it (review/share)."""
-    caps = [k for k in session.get("captures", []) if k != key]
-    session["captures"] = (caps + [key])[-_MAX_REMEMBERED_CAPTURES:]
-
-
-def took_photo(key: str) -> bool:
-    return key in session.get("captures", [])
-
-
-def event_pin_locked_out() -> int:
-    return _locked_out(f"event:{_client_ip()}")
-
-
-def record_event_pin_fail() -> None:
-    _record_fail(f"event:{_client_ip()}")
 
 
 def safe_photo_path(photos_dir: Path, key: str) -> Path | None:

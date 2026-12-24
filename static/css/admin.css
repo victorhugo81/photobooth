@@ -200,8 +200,6 @@
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
 .field-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field-grid .span-2 { grid-column: span 2; }
-.field-hint { margin: 0.35rem 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-.field-hint code { font-size: 12px; }
 .input-group { display: flex; gap: 0.5rem; }
 .input-group .label-input { flex: 1; min-width: 0; }
 
@@ -357,18 +355,6 @@
   color: var(--ok);
 }
 .event-record-actions { display: flex; gap: 0.4rem; align-items: center; }
-.event-record-pin {
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  white-space: nowrap;
-  background: var(--soft);
-  color: var(--muted);
-}
-.event-record-pin.warn { background: color-mix(in srgb, var(--warn, #e5a50a) 16%, transparent); color: var(--warn, #e5a50a); }
-.field.field-pin { width: 8.5rem; }
-.event-edit-fields .event-edit-pin { flex: 0 0 10rem; min-width: 0; height: 36px; }
 .event-record.editing { align-items: center; }
 .event-record.editing .event-record-actions .btn-sm { height: 36px; }
 .event-edit-fields { display: flex; gap: 0.5rem; flex: 1; min-width: 0; flex-wrap: wrap; }
