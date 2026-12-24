@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 from pathlib import Path
@@ -16,15 +17,12 @@ BACKGROUNDS_DIR = Path(__file__).parent / "static" / "backgrounds"
 _GREEN_LOWER = np.array([35, 50,  40])
 _GREEN_UPPER = np.array([90, 255, 255])
 
-# Lazy-loaded rembg session (downloads model on first use, ~170 MB)
-try:
-    from rembg import new_session as _rembg_new_session
-    from rembg import remove as _rembg_remove
-    _REMBG_AVAILABLE = True
-except ImportError:
-    _REMBG_AVAILABLE = False
-
+# rembg (and onnxruntime under it) is imported only when AI removal is first
+# used: the import is slow on a Pi and onnxruntime prints GPU-probe warnings.
+# The session downloads the model on first use (~170 MB).
+_REMBG_AVAILABLE = importlib.util.find_spec("rembg") is not None
 _rembg_session = None
+_rembg_remove = None
 
 
 def rembg_available() -> bool:
@@ -116,11 +114,13 @@ def apply_background_ai(img: Image.Image, background_id: str) -> Image.Image:
 
 
 def _get_rembg_session():
-    global _rembg_session
+    global _rembg_session, _rembg_remove
     if _rembg_session is None:
+        from rembg import new_session, remove
         model = os.environ.get("REMBG_MODEL", "u2net")
         logger.info("Loading rembg model '%s' (first use — may download ~170 MB)", model)
-        _rembg_session = _rembg_new_session(model)
+        _rembg_session = new_session(model)
+        _rembg_remove = remove
     return _rembg_session
 
 
