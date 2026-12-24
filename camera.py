@@ -1,9 +1,10 @@
-"""Camera abstraction with four tiers:
+"""Camera abstraction with five tiers:
   1. picamera2 — Raspberry Pi camera module (production)
-  2. GStreamer (libcamerasrc / pipewiresrc) — libcamera-only laptop cameras
+  2. USB webcam (cv2, MJPEG) — any UVC camera found under /dev/video*
+  3. GStreamer (libcamerasrc / pipewiresrc) — libcamera-only laptop cameras
      such as Intel IPU6 MIPI sensors that cv2 cannot open directly
-  3. cv2.VideoCapture — USB webcam or laptop camera (development)
-  4. Synthetic test pattern — no hardware at all (CI / design)
+  4. cv2.VideoCapture(0) — other laptop camera (development)
+  5. Synthetic test pattern — no hardware at all (CI / design)
 """
 import io
 import logging
@@ -57,6 +58,8 @@ class Camera:
             self._picam.configure(config)
             self._picam.start()
             logger.info("picamera2 started (%dx%d)", self.width, self.height)
+        elif self._start_usb_webcam():
+            pass
         elif self._start_gstreamer():
             pass
         elif _CV2:
@@ -88,6 +91,53 @@ class Camera:
             self._cap.release()
             self._cap = None
         self._stop_gstreamer()
+
+    # ------------------------------------------------------------------
+    # USB webcam tier (UVC devices via cv2)
+    # ------------------------------------------------------------------
+
+    def _start_usb_webcam(self) -> bool:
+        """Open the first UVC webcam that delivers a frame.
+
+        Checked before GStreamer because libcamerasrc also picks up UVC
+        webcams and may choose an uncompressed 4K mode that never delivers
+        frames. cv2.VideoCapture(0) alone isn't enough either: on laptops
+        with Intel IPU6, /dev/video0 is a raw sensor node, not the webcam.
+        """
+        if not _CV2:
+            return False
+        sysfs = "/sys/class/video4linux"
+        if not os.path.isdir(sysfs):
+            return False
+
+        def index(name: str) -> int:
+            return int(name[5:]) if name[5:].isdigit() else 1 << 30
+
+        for name in sorted(os.listdir(sysfs), key=index):
+            if not name.startswith("video"):
+                continue
+            driver = os.path.realpath(os.path.join(sysfs, name, "device", "driver"))
+            if os.path.basename(driver) != "uvcvideo":
+                continue
+            cap = cv2.VideoCapture(f"/dev/{name}", cv2.CAP_V4L2)
+            if not cap.isOpened():
+                cap.release()
+                continue
+            # MJPEG keeps HD frames within USB 2 bandwidth.
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            if cap.read()[0]:
+                self._cap = cap
+                try:
+                    with open(os.path.join(sysfs, name, "name")) as f:
+                        label = f.read().strip()
+                except OSError:
+                    label = name
+                logger.info("USB webcam started: /dev/%s (%s)", name, label)
+                return True
+            cap.release()
+        return False
 
     # ------------------------------------------------------------------
     # GStreamer tier (libcamera cameras, e.g. Intel IPU6)

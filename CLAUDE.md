@@ -174,15 +174,19 @@ uv run gunicorn "app:create_app()" --bind 0.0.0.0:5000 --workers 1 --threads 4
 1. **picamera2** — Pi camera module; stills via `switch_mode_and_capture_file`.
    Preview frames are captured as `RGB888` (which picamera2 stores as BGR in
    memory) and flipped to RGB before being handed to Pillow.
-2. **GStreamer subprocess** — `gst-launch-1.0 libcamerasrc` (then `pipewiresrc`)
+2. **USB webcam** — first `uvcvideo` device under `/sys/class/video4linux` that
+   delivers a frame, opened via cv2 with MJPEG at 1280×720. Checked before
+   GStreamer because libcamerasrc also picks up UVC webcams and may choose an
+   uncompressed 4K mode that never delivers frames.
+3. **GStreamer subprocess** — `gst-launch-1.0 libcamerasrc` (then `pipewiresrc`)
    piping JPEGs to stdout; a reader thread splits frames on SOI/EOI markers.
    For libcamera-only cameras (e.g. Intel IPU6 MIPI sensors) that cv2 can't read.
    Needs `gstreamer1.0-libcamera`. Sets `LIBCAMERA_SOFTISP_MODE=cpu` by default
    because libcamera's GPU (EGL) debayer fails on NVIDIA and yields no frames.
    Stills are the latest preview JPEG. Only used if a frame arrives within 8 s.
-3. **cv2.VideoCapture(0)** — USB webcam or UVC laptop camera; only used if
+4. **cv2.VideoCapture(0)** — USB webcam or UVC laptop camera; only used if
    `read()` returns a frame (raw IPU6 nodes open but don't deliver frames)
-4. **Synthetic test pattern** — rendered by Pillow (no hardware / CI)
+5. **Synthetic test pattern** — rendered by Pillow (no hardware / CI)
 
 ## Event Management
 
