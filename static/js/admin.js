@@ -554,6 +554,9 @@ function renderEvents(events) {
         <span class="event-record-date">${escHtml(ev.date)}</span>
         ${ev.label ? `<span class="event-record-label" title="Photo label">“${escHtml(ev.label)}”</span>` : ''}
         ${ev.active ? '<span class="event-record-badge">Active</span>' : ''}
+        ${ev.has_pin
+          ? '<span class="event-record-pin" title="Guests need the PIN to see this event\'s photos">&#128274; PIN</span>'
+          : '<span class="event-record-pin warn" title="Anyone with the link can see this event\'s photos — click Edit to set a PIN">No PIN</span>'}
       </div>
       <div class="event-record-actions">
         ${ev.active
@@ -571,21 +574,24 @@ document.getElementById('event-create-btn').addEventListener('click', async () =
   const name = document.getElementById('event-name-input').value.trim();
   const date = document.getElementById('event-date-input').value;
   const label = document.getElementById('event-label-input').value.trim();
+  const pin = document.getElementById('event-pin-input').value.trim();
   if (!name) { toast('Enter an event name', 'error'); return; }
   if (!date) { toast('Pick a date', 'error'); return; }
+  if (!/^\d{4,8}$/.test(pin)) { toast('Enter a guest PIN of 4–8 digits', 'error'); document.getElementById('event-pin-input').focus(); return; }
   try {
     const resp = await fetch('/api/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, date, label }),
+      body: JSON.stringify({ name, date, label, pin }),
     });
     const data = await resp.json();
     if (resp.ok) {
       document.getElementById('event-name-input').value = '';
       document.getElementById('event-date-input').value = '';
       document.getElementById('event-label-input').value = '';
+      document.getElementById('event-pin-input').value = '';
       await loadEvents();
-      toast(`Created & activated: ${data.name}`, 'success');
+      toast(`Created & activated: ${data.name} — share the PIN with your guests`, 'success');
     } else {
       toast(data.error || 'Failed to create event', 'error');
     }
@@ -608,6 +614,7 @@ function editEvent(id) {
       <input type="text" class="label-input event-edit-name" maxlength="100" aria-label="Event name">
       <input type="date" class="label-input event-edit-date" aria-label="Event date">
       <input type="text" class="label-input event-edit-label" maxlength="80" aria-label="Photo label">
+      <input type="text" class="label-input event-edit-pin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="New guest PIN">
     </div>
     <div class="event-record-actions">
       <button class="btn-primary btn-sm event-edit-save">Save</button>
@@ -619,6 +626,8 @@ function editEvent(id) {
   nameIn.value = ev.name;
   dateIn.value = ev.date;
   labelIn.value = ev.label || '';
+  const pinIn = row.querySelector('.event-edit-pin');
+  pinIn.placeholder = ev.has_pin ? 'New PIN (blank = keep)' : 'Set a guest PIN';
   labelIn.placeholder = `Photo label — default: ${labelState?.default || 'PHOTOBOOTH'}`;
   nameIn.focus();
   nameIn.select();
@@ -628,11 +637,13 @@ function editEvent(id) {
     const date = dateIn.value;
     if (!name) { toast('Enter an event name', 'error'); nameIn.focus(); return; }
     if (!date) { toast('Pick a date', 'error'); dateIn.focus(); return; }
+    const pin = pinIn.value.trim();
+    if (pin && !/^\d{4,8}$/.test(pin)) { toast('PIN must be 4–8 digits', 'error'); pinIn.focus(); return; }
     try {
       const resp = await fetch(`/api/events/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, date, label: labelIn.value.trim() }),
+        body: JSON.stringify({ name, date, label: labelIn.value.trim(), pin }),
       });
       const data = await resp.json();
       if (resp.ok) { await loadEvents(); toast(`Saved: ${data.name}`, 'success'); }

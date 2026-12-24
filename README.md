@@ -7,35 +7,35 @@ a real-time live show on a second screen.
 
 ## Features
 
-- **Live MJPEG preview** — full-resolution camera feed in the browser
-- **Countdown + capture** — 3-second countdown, then photo taken
-- **Background replacement** — Green Screen (chroma-key) or AI Remove (rembg)
-- **Photo frame themes** — Classic polaroid, Birthday, Vintage
-- **Event management** — create named events (e.g. "Smith Wedding"); photos are tagged to the active event; share a unique link so guests see only their event's photos
+- **Guest kiosk flow** — full-screen start screen → pick a background → 5-second countdown → review / retake → QR to share
+- **Live MJPEG preview** — camera feed in the browser
+- **Background replacement** — Green Screen (chroma-key) or AI Remove (rembg); admin picks up to 3 backgrounds guests may choose from
+- **Photo frame themes** — Classic polaroid (script label + date), Birthday, Vintage
+- **Events** — create, edit and switch between named events (e.g. "Smith Wedding"); photos are tagged to the active event, and each event has its own private link, photo label, start screen and backgrounds
+- **Event PIN** — every event has a guest PIN; guests enter it before they can see the event's photos
+- **Gallery** — clean photo grid with a full-screen viewer; admins can select photos or delete all of an event's photos in one go
+- **Live Show page** — full-screen 3×2 grid for a second screen, auto-cycles with new photos
+- **QR code** — shown after each capture and on the Live Show page; links to the active event
+- **Cloudflare R2 upload** — photos stored in the cloud, with a local-only mode and one-click bulk upload for later
 - **Decorative event themes** — 10 colour palettes for Christmas, Wedding, Halloween, etc.
-- **Cloudflare R2 upload** — photos stored in the cloud with public share URLs
-- **Local-only mode** — skip R2, store photos on device, serve them locally
-- **Bulk upload** — one-click button to push all local photos to R2 when reconnecting
-- **QR code** — shown after each capture and on the Live Show page; encodes the active event link so guests can scan and view the gallery
-- **Live Show page** — full-screen 3×2 scrapbook grid, auto-cycles with new photos
-- **Gallery page** — paginated scrapbook-style grid, automatically filtered to the active event
-- **Photo detail page** — single photo view with download and delete buttons
-- **Delete photos** — remove a photo from the gallery or detail page (also removed from R2)
-- **Admin panel** — all settings configurable from the browser, including `.env` editing
+- **Admin panel** — every setting in the browser, including `.env` editing, protected by an admin PIN
 
 ## Pages
 
-| URL           | Description                                                      |
-|---------------|------------------------------------------------------------------|
-| `/`           | Main photobooth UI — full-screen kiosk flow: start screen → background → countdown → review/retake → QR share (also at `/booth`) |
-| `/classic`    | Previous single-page UI — preview, background picker, capture button |
-| `/gallery`    | Paginated photo gallery (auto-filtered to active event)          |
-| `/live-show`  | Full-screen slideshow for a second display                       |
-| `/photo/<id>` | Single photo detail with download                                |
-| `/admin`      | Settings panel                                                   |
+| URL                  | Description                                                      |
+|----------------------|------------------------------------------------------------------|
+| `/`                  | Main photobooth UI — full-screen kiosk flow: start screen → background → countdown → review/retake → QR share (also at `/booth`) |
+| `/classic`           | Previous single-page UI — preview, background picker, capture button |
+| `/gallery`           | Photo gallery (24 per page, full-screen viewer; admins can select and delete) |
+| `/live-show`         | Full-screen slideshow for a second display                       |
+| `/photo/<file>`      | Single photo detail with download                                |
+| `/admin`             | Settings panel                                                   |
+| `/login`             | Operator PIN pad (when `ADMIN_PIN` is set)                       |
+| `/event/<id>/unlock` | Guest PIN pad for an event's photos                              |
 
-Both `/gallery` and `/live-show` accept a `?event=evt_abc123` query parameter.
+`/gallery` and `/live-show` accept `?event=evt_abc123` (and `?date=YYYY-MM-DD`).
 When an event is active the app redirects to include it automatically.
+`/gallery?all=1` shows every photo.
 
 ## Quick Start
 
@@ -82,8 +82,7 @@ uv run gunicorn "app:create_app()" --bind 0.0.0.0:5000 --workers 1 --threads 4
 
 All settings can be changed live from the **Admin** page at `/admin`.
 For R2 credentials and server settings, either copy `.env.example` to `.env` and
-fill it in, or use the **Environment Configuration** section at the bottom of the
-admin page — changes are written to `.env` directly from the browser. Restart the
+fill it in, or use **Admin → System** — changes are written to `.env` directly from the browser. Restart the
 app after changing R2 credentials.
 
 ### Environment Variables
@@ -109,56 +108,71 @@ automatically — photos are saved to disk and served from `/photos/<path>`.
 
 ## Admin Settings
 
-| Section                  | Description                                                              |
-|--------------------------|--------------------------------------------------------------------------|
-| **Events**               | Create named events; activate one to tag photos; copy share links        |
-| **Start Screen**         | Background image behind "Tap anywhere to start" — saved per event        |
-| **Booth Backgrounds**    | Tick up to 3 backgrounds guests can choose from — saved per event        |
-| **Event Type**           | Decorative colour theme and header emoji for gallery / live-show         |
-| **Photo Label**          | Text stamped on every captured photo                                     |
-| **Background Removal**   | Green Screen or AI Remove — applies to all captures                      |
-| **QR Code URL**          | Base URL for the QR on the Live Show page (event param appended auto)    |
-| **Online Access**        | Toggle cloud upload (R2) vs local-only storage                           |
-| **Date Filter**          | Show only photos from a specific day (overridden by event filter)        |
-| **UI Theme**             | Dark / White / Luxury / Black Rose colour scheme                         |
-| **Upload Images**        | Add custom background images for background replacement                  |
-| **Environment Config**   | Edit `.env` credentials directly from the browser                        |
+The admin page has five sections in the sidebar:
+
+| Page           | What's there                                                             |
+|----------------|--------------------------------------------------------------------------|
+| **Event**      | Create / edit / activate / stop events, copy share links; photo label (per event, with a default) |
+| **Booth**      | Start screen background and the up-to-3 backgrounds guests can pick (both per event); background removal mode; image library uploads |
+| **Sharing**    | QR code link; cloud upload on/off (+ bulk upload and index rebuild); date filter |
+| **Appearance** | Colour theme (Dark / White / Luxury / Black Rose); gallery decoration (Christmas, Wedding, …) |
+| **System**     | Admin PIN, Cloudflare R2 credentials, links and server settings — saved to `.env` |
 
 ## Event Management
 
-Events let you run multiple separate photobooth sessions and give each group
-their own private gallery link.
+Events let you run separate photobooth sessions and give each group their own
+private gallery.
 
 **Workflow:**
 
-1. Go to **Admin → Events**, enter a name and date, click **+ Create**.
-   The event is activated immediately — all photos taken while it is active
-   are tagged to it.
-2. Click **Copy Link** to get a shareable URL like:
-   `http://192.168.1.x:5000/live-show?event=evt_abc123`
-3. Send that link to guests. They see only photos from their event — no photos
-   from other sessions are visible.
-4. When the event is over, click **Stop** to deactivate, or create a new event
-   (which activates automatically and deactivates the previous one).
+1. Go to **Admin → Event**, enter a name, date and **guest PIN** (4–8 digits,
+   required), and optionally a photo label. Click **Create event**. The event is
+   activated immediately — all photos taken while it's active are tagged to it.
+   Write the PIN down: it's stored scrambled, so it can't be shown again later
+   (you can set a new one).
+2. Click **Copy Link** to get a shareable URL like
+   `http://192.168.1.x:5000/live-show?event=evt_abc123`, or let guests scan the
+   QR code on the booth.
+3. Tell guests the PIN. They enter it once per device and then see only their
+   event's photos.
+4. Use **Edit** on an event row to change its name, date, photo label or PIN.
+5. When the event is over, click **Stop**, or create a new event (which
+   activates automatically and deactivates the previous one).
+
+**Per-event settings:** the photo label, the start screen background and the guest
+backgrounds are saved on the active event. When no event is active the defaults
+are used.
 
 **QR code behaviour:**
 
 - When an event is active the QR on the Live Show page and the QR shown after
-  each capture both encode the event link.
-- If no **QR Code URL** base is configured in admin, the QR auto-generates
-  using the Pi's own address (`http://<host>/live-show?event=evt_abc123`).
+  each capture both link to the event.
+- If no **QR code link** base is configured in admin, the QR uses the Pi's own
+  address (`http://<host>/live-show?event=evt_abc123`).
+
+## Gallery
+
+`/gallery` shows the active event's photos in a grid; click one for a full-screen
+viewer (arrow keys or swipe, Download). When logged in as admin you also get:
+
+- a dropdown to switch between events or **All photos**
+- a trash icon on each photo, and **Select** mode to delete several at once
+- **Delete all N** — removes every photo in the current view (all pages, not just
+  the one on screen), from the device and from R2
+
+Every delete asks for confirmation first.
 
 ## Photo Storage
 
-### Cloud mode (Online Access: Yes)
+### Cloud mode (Admin → Sharing → Cloud upload: on)
 Photos are uploaded to a Cloudflare R2 bucket under `YYYY-MM-DD/photo_*.jpg`.
 When an event is active the post-capture QR encodes the event link. When no event
 is active, a per-photo share QR is generated pointing at `SHARE_SITE_URL/?f=<key>`.
 
-### Local mode (Online Access: No)
+### Local mode (Cloud upload: off)
 Photos are saved to `templates/photos/YYYY-MM-DD/` and served by the app at
-`/photos/<date>/<filename>`. Use the **Upload Local Photos to Cloud** button in
-admin to bulk-push them to R2 later.
+`/photos/<date>/<filename>`. Use **Admin → Sharing → Maintenance → Upload** to
+bulk-push them to R2 later.
 
 ## Camera Fallback
 
@@ -211,6 +225,23 @@ own last photo, and view the gallery and live show.
 
 The PIN keeps guests out of settings; it is not a substitute for keeping the booth
 on a trusted network.
+
+### Event PINs
+
+Each event has a guest PIN. Guests who open the event's gallery, live show or a
+photo page — by link or QR — get a PIN pad first; their device then stays
+unlocked for 12 hours. Five wrong PINs lock that device out for 60 seconds.
+
+- The booth always shows each guest their own photo on the review/share screens.
+- Protected events' photos are left out of the date and "All photos" views until
+  unlocked. An operator logged in with the admin PIN sees everything.
+- PINs are stored as a keyed hash (keyed with `instance/secret_key`), never as
+  plain text — the copy of `events.json` synced to R2 doesn't reveal them.
+- Set an admin PIN too: without one, anyone can open Settings and change an
+  event's PIN.
+- Not covered: photos uploaded to R2 are at public URLs, so anyone with a photo's
+  exact link (or your external share site) can still open it.
+- Events created before this feature have no PIN until you set one with **Edit**.
 
 ## Development Notes
 

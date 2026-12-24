@@ -84,7 +84,7 @@
         <div class="card-head">
           <div>
             <h2>Events</h2>
-            <p>Creating an event activates it. Photos taken while it's active are tagged to it, and its share link shows only those photos.</p>
+            <p>Creating an event activates it. Photos taken while it's active are tagged to it, and its share link shows only those photos. Guests need the event PIN to see them.</p>
           </div>
           <span id="events-status" class="status-chip"></span>
         </div>
@@ -100,6 +100,10 @@
           <div class="field grow">
             <label for="event-label-input">Photo label <span class="optional">(optional)</span></label>
             <input id="event-label-input" type="text" maxlength="80" placeholder="Uses the default label" class="label-input">
+          </div>
+          <div class="field field-pin">
+            <label for="event-pin-input">Guest PIN</label>
+            <input id="event-pin-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="4–8 digits" class="label-input" autocomplete="off">
           </div>
           <div class="field field-btn">
             <button id="event-create-btn" class="btn btn-primary">Create event</button>
