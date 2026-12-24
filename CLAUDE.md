@@ -410,6 +410,8 @@ photobooth/               ← repo root
 ├── .env                  Runtime secrets (gitignored)
 ├── .env.example          Template for .env (committed)
 ├── setup-pi.sh           Pi setup: uv sync + .pth for apt packages
+├── start-photobooth.sh   Desktop launcher: start server in background (logs/), open browser
+├── stop-photobooth.sh    Stop the server started by start-photobooth.sh
 ├── photobooth.db         SQLite database (gitignored)
 ├── templates/
 │   ├── booth.html        Main guest UI — full-screen step flow (kiosk), served at /

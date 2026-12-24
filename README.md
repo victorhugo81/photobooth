@@ -57,6 +57,26 @@ uv run flask --app app:create_app run --host 0.0.0.0 --port 5000
 
 Open `http://localhost:5000` in your browser.
 
+### Desktop launcher
+
+`start-photobooth.sh` starts the server in the background (log in
+`logs/photobooth.log`), waits until it answers, then opens
+`http://127.0.0.1:5000/`. If the server is already running it only opens the
+browser. `stop-photobooth.sh` stops it. To put them on the desktop, create a
+`.desktop` file per script in `~/Desktop` (and `~/.local/share/applications`
+for the app menu):
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=Photobooth
+Exec=/path/to/photobooth/start-photobooth.sh
+Icon=camera-photo
+Terminal=false
+```
+
+Then `chmod +x` the `.desktop` file (some desktops also need *Allow Launching*).
+
 ### Run on Raspberry Pi
 
 ```bash
