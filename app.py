@@ -51,7 +51,7 @@ _VALID_EVENTS = {
 
 _VALID_UI_THEMES = {"dark", "white", "luxury", "black-rose"}
 
-_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json", "start_screen.json")
+_DATA_FILES = ("event.json", "label.json", "ui_theme.json", "qr_url.json", "date_filter.json", "online_access.json", "removal_mode.json", "events.json", "start_screen.json", "countdown.json")
 # photos.json is intentionally excluded — it's rebuilt via /api/rebuild-photos-json
 # rather than blindly restored from R2, which could re-introduce deleted entries.
 
@@ -244,6 +244,25 @@ def _set_qr_url(app: Flask, url: str) -> None:
     _sync_to_r2("qr_url.json", content)
 
 
+# Seconds the booth counts down before taking the photo
+_COUNTDOWN_CHOICES = (3, 5, 7, 10, 15)
+_DEFAULT_COUNTDOWN = 5
+
+
+def _get_countdown(app: Flask) -> int:
+    try:
+        secs = json.loads((_data_dir(app) / "countdown.json").read_text()).get("seconds")
+        return secs if secs in _COUNTDOWN_CHOICES else _DEFAULT_COUNTDOWN
+    except Exception:
+        return _DEFAULT_COUNTDOWN
+
+
+def _set_countdown(app: Flask, seconds: int) -> None:
+    content = json.dumps({"seconds": seconds})
+    (_data_dir(app) / "countdown.json").write_text(content)
+    _sync_to_r2("countdown.json", content)
+
+
 def _get_date_filter(app: Flask) -> str | None:
     try:
         data = json.loads((_data_dir(app) / "date_filter.json").read_text())
@@ -272,8 +291,10 @@ def _set_online_access(app: Flask, enabled: bool) -> None:
     _sync_to_r2("online_access.json", content)
 
 
-# "regular" = plain photo: no background replacement, booth skips the picker
-_VALID_REMOVAL_MODES = ("greenscreen", "ai", "regular")
+# "regular" = plain photo: no background replacement, booth skips the picker.
+# "choose"  = the booth asks each guest: green screen or regular picture.
+#             Captures use green screen; a regular pick sends background "none".
+_VALID_REMOVAL_MODES = ("greenscreen", "ai", "regular", "choose")
 
 
 def _get_removal_mode(app: Flask) -> str:
@@ -1015,6 +1036,18 @@ def create_app() -> Flask:
         _set_qr_url(app, url)
         return jsonify({"url": url})
 
+    @app.route("/api/countdown", methods=["GET"])
+    def get_countdown_route():
+        return jsonify({"seconds": _get_countdown(app), "choices": list(_COUNTDOWN_CHOICES)})
+
+    @app.route("/api/countdown", methods=["POST"])
+    def set_countdown_route():
+        secs = (request.get_json(silent=True) or {}).get("seconds")
+        if isinstance(secs, bool) or secs not in _COUNTDOWN_CHOICES:
+            return jsonify({"error": f"seconds must be one of {list(_COUNTDOWN_CHOICES)}"}), 400
+        _set_countdown(app, secs)
+        return jsonify({"seconds": secs})
+
     @app.route("/api/ui-theme", methods=["GET"])
     def get_ui_theme_route():
         return jsonify({"theme": _get_ui_theme(app)})
@@ -1206,6 +1239,8 @@ def _run_capture(
     global _last_status
 
     removal_mode = _get_removal_mode(app)
+    if removal_mode == "choose":
+        removal_mode = "greenscreen"
     if removal_mode == "ai" and not rembg_available():
         removal_mode = "greenscreen"
         logger.warning("AI removal requested but rembg unavailable; falling back to green screen")

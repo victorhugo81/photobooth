@@ -78,7 +78,9 @@ async function startCapture() {
 
   document.body.classList.add('counting-down');
   countdownEl.style.display = 'flex';
-  for (let i = 5; i >= 1; i--) {
+  let secs = 5;
+  try { secs = (await (await fetch('/api/countdown')).json()).seconds || 5; } catch (_) {}
+  for (let i = secs; i >= 1; i--) {
     countdownLabel.textContent = i === 1 ? 'SMILE!' : 'GET READY';
     countdownNum.textContent = i;
     countdownNum.style.animation = 'none';

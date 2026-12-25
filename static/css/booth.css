@@ -26,6 +26,7 @@ body { display: block; background-image: none; }
   animation: screen-in 0.35s ease-out both;
 }
 body[data-screen="start"]      #screen-start,
+body[data-screen="mode"]       #screen-mode,
 body[data-screen="background"] #screen-background,
 body[data-screen="countdown"]  #screen-countdown,
 body[data-screen="processing"] #screen-processing,
@@ -244,6 +245,64 @@ body[data-screen="start"] #admin-corner { display: block; }
   width: 90px;
   height: 90px;
   z-index: 100;
+}
+
+/* ── 1b. Green screen or regular? ──────────────────────────────────── */
+#screen-mode {
+  background: radial-gradient(circle at 50% 30%,
+    color-mix(in srgb, var(--accent) 16%, transparent), transparent 65%), var(--bg);
+}
+.mode-options {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.25rem, 4vw, 3.5rem);
+  padding: 1rem 1.5rem 3rem;
+  flex-wrap: wrap;
+}
+.mode-card {
+  width: clamp(240px, 32vw, 420px);
+  padding: 0 0 1.5rem;
+  border: 3px solid rgba(255,255,255,0.22);
+  border-radius: 18px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--paper) 8%, var(--bg));
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+  transition: transform 0.18s ease, border-color 0.18s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mode-card:hover  { border-color: var(--accent); transform: translateY(-4px); }
+.mode-card:active { transform: scale(0.97); }
+.mode-art {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin-bottom: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background-size: cover;
+  background-position: center;
+}
+.mode-art svg { width: 34%; height: auto; }
+.mode-art.has-img svg { display: none; }
+.mode-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.mode-desc {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  color: var(--muted);
 }
 
 /* ── 2. Background picker ──────────────────────────────────────────── */

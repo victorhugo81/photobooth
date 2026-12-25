@@ -33,6 +33,31 @@
   </div>
 </section>
 
+<!-- ── 1b. Green screen or regular? (removal mode "Let user choose") ──── -->
+<section id="screen-mode" class="screen" aria-label="Choose photo type">
+  <header class="step-header">
+    <button class="back-btn" data-action="back" aria-label="Back">&larr;</button>
+    <div class="step-title">How do you want your photo?</div>
+    <div></div>
+  </header>
+  <div class="mode-options">
+    <button class="mode-card" data-action="mode-green">
+      <div class="mode-art" id="mode-green-art">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="12" width="52" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><path d="M6 44l14-14 10 10 8-8 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="44" cy="24" r="5" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      </div>
+      <div class="mode-name">Green Screen</div>
+      <div class="mode-desc">Pick a fun background</div>
+    </button>
+    <button class="mode-card" data-action="mode-regular">
+      <div class="mode-art">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 14l-4 6H10a4 4 0 0 0-4 4v26a4 4 0 0 0 4 4h44a4 4 0 0 0 4-4V24a4 4 0 0 0-4-4h-8l-4-6H22z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="36" r="10" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      </div>
+      <div class="mode-name">Regular Picture</div>
+      <div class="mode-desc">Just you, as you are</div>
+    </button>
+  </div>
+</section>
+
 <!-- ── 2. Choose background ──────────────────────────────────────────── -->
 <section id="screen-background" class="screen" aria-label="Choose background">
   <!-- Selected background, blurred, fills the screen behind everything -->

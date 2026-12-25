@@ -66,6 +66,8 @@ redirect automatically to include `?event=<active-id>`.
 | GET    | `/api/booth-backgrounds`        | Public: backgrounds guests may pick `{backgrounds, scope, event_name, max}` |
 | POST   | `/api/booth-backgrounds`        | Set them (`{"backgrounds": [ids]}`, max 3) for active event or default |
 | POST   | `/api/start-screen`             | Set it (`{"background": "<bg id>" \| "none"}`) for active event or default |
+| GET    | `/api/countdown`                | Public: `{seconds, choices}` — booth countdown length (default 5) |
+| POST   | `/api/countdown`                | Set it (`{"seconds": 3\|5\|7\|10\|15}`)                         |
 | GET    | `/api/event`                    | Get current decorative event type                                |
 | POST   | `/api/event`                    | Set decorative event type                                        |
 | GET    | `/api/label`                    | Photo label `{text, own, default, scope, event_name}`            |
@@ -80,7 +82,7 @@ redirect automatically to include `?event=<active-id>`.
 | POST   | `/api/online-access`            | Enable/disable cloud upload (`{"enabled": true/false}`)          |
 | POST   | `/api/bulk-upload`              | Upload all local photos to R2                                    |
 | GET    | `/api/removal-mode`             | Get background removal mode + rembg availability                 |
-| POST   | `/api/removal-mode`             | Set removal mode (`{"mode": "greenscreen" \| "ai" \| "regular"}`) |
+| POST   | `/api/removal-mode`             | Set removal mode (`{"mode": "greenscreen" \| "ai" \| "regular" \| "choose"}`) |
 | GET    | `/api/env`                      | Read current `.env` values (all editable keys)                   |
 | POST   | `/api/env`                      | Write key/value pairs to `.env` and reload                       |
 | GET    | `/qr-image`                     | Serve QR code as PNG; encodes event link when event is active    |
@@ -220,6 +222,7 @@ Set in Admin → Booth → **Background removal** (applies to all captures).
 | `greenscreen` | OpenCV HSV chroma-key — requires a physical green screen |
 | `ai`          | rembg U2Net model — works on any background, slower   |
 | `regular`     | No removal — photo kept as taken; the booth skips the background picker (`/api/booth-backgrounds` returns `removal_mode`) and `/capture` ignores any `background` |
+| `choose`      | Booth asks each guest (`#screen-mode`): **Green Screen** → normal background step, **Regular Picture** → `background: "none"`. Captures use `greenscreen`. Skipped (regular) if no backgrounds are allowed |
 
 If `ai` is selected but rembg is unavailable, the app falls back to `greenscreen`
 automatically at capture time.
@@ -302,6 +305,7 @@ survive Pi reboots.
 | `date_filter.json`    | `{ "date": "YYYY-MM-DD" }` or `{ "date": null }`                |
 | `online_access.json`  | `{ "enabled": true }`                                           |
 | `removal_mode.json`   | `{ "mode": "greenscreen" }`                                     |
+| `countdown.json`      | `{ "seconds": 5 }` — booth countdown (3, 5, 7, 10 or 15)        |
 | `photos.json`         | `["YYYY-MM-DD/photo_….jpg", …]` (newest first)                  |
 
 ## R2 Storage Layout
@@ -357,7 +361,9 @@ The main guest page (the old single-page UI is at `/classic`, `templates/index.h
 `static/js/booth.js`. One full-screen `<section class="screen">` is visible at a
 time, selected by `body[data-screen]`.
 
-`start → background → countdown → processing → review → share → thanks → start`
+`start → [mode] → background → countdown → processing → review → share → thanks → start`
+
+(`mode` — green screen or regular picture — only appears when removal mode is `choose`.)
 
 - **Start:** the background chosen in Admin → Start Screen (active event's
   `start_background`, else `start_screen.json` default; theme-colour glow if none),
@@ -368,7 +374,7 @@ time, selected by `body[data-screen]`.
   1 ticked → picker skipped, that one used; 2–3 → picker shown.
   The event's start-screen background is pre-selected (shown first, "★ Event"
   badge) and re-selected for every new guest; falls back to `none` if deleted.
-- **Countdown:** 5 s ring + random pose prompt, generated beeps/shutter (WebAudio),
+- **Countdown:** ring (length from Admin → Booth → Countdown, `/api/countdown`, default 5 s) + random pose prompt, generated beeps/shutter (WebAudio),
   white flash, then `POST /capture`.
 - **Review:** Keep or Retake (max 2). Retake calls `DELETE /api/photos/<file>`.
 - **Share:** photo + QR (`qr_url` from the capture result); auto-advances after 30 s.
@@ -388,7 +394,7 @@ everything once. Sidebar shows the active event (`/api/events/active`).
 | Page           | Cards                                                                 |
 |----------------|-----------------------------------------------------------------------|
 | **Event**      | Events (create / edit name+date+label inline / activate / stop / copy link) · Photo label (active event's, else default)           |
-| **Booth**      | Start screen · Guest backgrounds (max 3) · Background removal · Image library (upload) |
+| **Booth**      | Start screen · Guest backgrounds (max 3) · Background removal · Countdown · Image library (upload) |
 | **Sharing**    | QR code link · Cloud upload (+ collapsible Maintenance: bulk upload, rebuild index) · Date filter |
 | **Appearance** | Colour theme (UI theme) · Gallery decoration (decorative event type)  |
 | **System**     | Security (Admin PIN) · Cloudflare R2 · Links · Server — one "Save system settings" button writes `.env` |

@@ -10,11 +10,12 @@
   'use strict';
 
   // ── Settings ────────────────────────────────────────────────────────────
-  var COUNTDOWN_SECS   = 5;
+  var COUNTDOWN_SECS   = 5;      // default; Admin → Booth → Countdown overrides it
   var MAX_RETAKES      = 2;
   var SHARE_SECS       = 30;     // share screen auto-advances after this
   var THANKS_MS        = 3000;
   var IDLE_MS          = {       // inactivity → back to start
+    mode:       60000,
     background: 60000,
     review:     30000           // review times out by keeping the photo
   };
@@ -29,6 +30,7 @@
     background: 'none',
     defaultBackground: 'none',   // event's background from Admin → Start Screen
     backgrounds: [],
+    removalMode: 'greenscreen',  // from Admin → Background removal
     result: null,      // last /capture response
     retakes: 0,
     busy: false
@@ -84,6 +86,7 @@
     state.busy = false;
     loadStartScreen();
     loadBackgrounds();           // pick up changes made in admin
+    loadCountdown();
     show('start');
   }
 
@@ -121,6 +124,7 @@
     if (state.screen !== 'start') return;
     loadStartScreen();
     loadBackgrounds();
+    loadCountdown();
   }, 30000);
 
   $('screen-start').addEventListener('click', function () {
@@ -128,19 +132,53 @@
     requestWakeLock();
     // Each guest starts with the event's background pre-selected
     selectBackground(state.defaultBackground);
-    if (state.backgrounds.length > 1) show('background');
-    else startCountdown();   // 0 or 1 allowed → skip the picker (selectBackground chose it)
+    if (guestChooses()) showModeChoice();
+    else goBackgroundStep();
   });
 
+  // "Let user choose": ask green screen vs regular (needs ≥1 allowed background)
+  function guestChooses() {
+    return state.removalMode === 'choose' && state.backgrounds.length > 0;
+  }
+  function showModeChoice() {
+    // Show the event's background (else the first allowed one) on the green-screen card
+    var bg = state.backgrounds.filter(function (b) { return b.id === state.background; })[0] ||
+             state.backgrounds[0];
+    var art = $('mode-green-art');
+    var url = bg && bg.preview;
+    art.style.backgroundImage = url ? 'url("' + url + '")' : '';
+    art.classList.toggle('has-img', !!url);
+    show('mode');
+  }
+  function goBackgroundStep() {
+    if (state.backgrounds.length > 1) show('background');
+    else startCountdown();   // 0 or 1 allowed → skip the picker (selectBackground chose it)
+  }
+  function goRegularPhoto() {
+    state.background = 'none';   // set directly: "none" may not be an allowed tile
+    startCountdown();
+  }
+
   // ── 2. Background picker ────────────────────────────────────────────────
+  // Countdown length from Admin → Booth → Countdown
+  function loadCountdown() {
+    return fetch('/api/countdown')
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res && res.seconds > 0) COUNTDOWN_SECS = res.seconds;
+      })
+      .catch(function () {});
+  }
+
   // Only the backgrounds the admin ticked in Admin → Booth Backgrounds
   var bgListKey = null;
   function loadBackgrounds() {
     return fetch('/api/booth-backgrounds')
       .then(function (r) { return r.json(); })
       .then(function (res) {
+        state.removalMode = (res && res.removal_mode) || 'greenscreen';
         // Regular image mode → no picker, no background
-        var list = (res && res.removal_mode !== 'regular' && res.backgrounds) || [];
+        var list = (res && state.removalMode !== 'regular' && res.backgrounds) || [];
         var key = list.map(function (b) { return b.id; }).join(',');
         if (key === bgListKey) return;       // unchanged → keep current tiles
         bgListKey = key;
@@ -367,12 +405,25 @@
     var btn = e.target.closest ? e.target.closest('[data-action]') : null;
     if (!btn) return;
     switch (btn.dataset.action) {
-      case 'back':   resetToStart(); break;
+      case 'back':
+        // From the picker, step back to the green screen / regular choice
+        if (state.screen === 'background' && guestChooses()) show('mode');
+        else resetToStart();
+        break;
+      case 'mode-green':
+        selectBackground(state.defaultBackground);   // undo an earlier "regular" pick
+        goBackgroundStep();
+        break;
+      case 'mode-regular': goRegularPhoto(); break;
       case 'shoot':  startCountdown(); break;
       case 'retake': retake(); break;
       case 'keep':   goShare(); break;
       case 'done':   goThanks(); break;
-      case 'retry':  state.backgrounds.length > 1 ? show('background') : resetToStart(); break;
+      case 'retry':
+        if (guestChooses()) showModeChoice();
+        else if (state.backgrounds.length > 1) show('background');
+        else resetToStart();
+        break;
     }
   });
 
@@ -442,5 +493,6 @@
   // ── Boot ────────────────────────────────────────────────────────────────
   loadBackgrounds();
   loadStartScreen();
+  loadCountdown();
   show('start');
 })();

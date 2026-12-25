@@ -135,6 +135,7 @@ loadEvent();
 loadLabel();
 loadQrUrl();
 loadRemovalMode();
+loadCountdown();
 loadOnlineAccess();
 loadDateFilter();
 loadUiTheme();
@@ -259,10 +260,11 @@ async function loadRemovalMode() {
   } catch (_) {}
 }
 
-const REMOVAL_LABELS = { greenscreen: 'Green screen', ai: 'AI remove', regular: 'Regular image' };
+const REMOVAL_LABELS = { greenscreen: 'Green screen', ai: 'AI remove', regular: 'Regular image', choose: 'User chooses' };
 
 function setRemovalModeUI(mode, rembgAvail) {
   document.getElementById('removal-regular-btn').classList.toggle('active', mode === 'regular');
+  document.getElementById('removal-choose-btn').classList.toggle('active', mode === 'choose');
   document.getElementById('removal-greenscreen-btn').classList.toggle('active', mode === 'greenscreen');
   const aiBtn = document.getElementById('removal-ai-btn');
   aiBtn.classList.toggle('active', mode === 'ai');
@@ -280,7 +282,7 @@ function setRemovalModeUI(mode, rembgAvail) {
   }
 }
 
-['greenscreen', 'ai', 'regular'].forEach(mode => {
+['greenscreen', 'ai', 'regular', 'choose'].forEach(mode => {
   document.getElementById(`removal-${mode}-btn`).addEventListener('click', async () => {
     try {
       const resp = await fetch('/api/removal-mode', {
@@ -289,6 +291,35 @@ function setRemovalModeUI(mode, rembgAvail) {
         body: JSON.stringify({ mode }),
       });
       if (resp.ok) { setRemovalModeUI(mode); toast(`Background removal: ${REMOVAL_LABELS[mode]}`, 'success'); }
+      else toast('Failed to save setting', 'error');
+    } catch (_) { toast('Network error', 'error'); }
+  });
+});
+
+async function loadCountdown() {
+  try {
+    const resp = await fetch('/api/countdown');
+    setCountdownUI((await resp.json()).seconds);
+  } catch (_) {}
+}
+
+function setCountdownUI(seconds) {
+  document.querySelectorAll('#countdown-options .event-btn').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.seconds) === seconds);
+  });
+  document.getElementById('countdown-status').textContent = `${seconds} seconds`;
+}
+
+document.querySelectorAll('#countdown-options .event-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const seconds = Number(btn.dataset.seconds);
+    try {
+      const resp = await fetch('/api/countdown', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ seconds }),
+      });
+      if (resp.ok) { setCountdownUI(seconds); toast(`Countdown set to ${seconds} seconds`, 'success'); }
       else toast('Failed to save setting', 'error');
     } catch (_) { toast('Network error', 'error'); }
   });
