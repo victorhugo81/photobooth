@@ -31,7 +31,7 @@ a gallery with bulk delete, a single-photo detail page, and a full-screen live-s
 | GET    | `/classic`              | Previous single-page UI — live preview, background picker, capture  |
 | GET    | `/admin`                | Settings — events, label, removal mode, QR URL, online access, theme|
 | GET    | `/gallery`              | Photo gallery (24 per page, lightbox; admin: select / delete all); auto-redirects to active event; `?all=1` shows everything |
-| GET    | `/live-show`            | Full-screen live display — 6 dynamic slots; auto-redirects to active event|
+| GET    | `/live-show`            | Full-screen live display — latest photo + 4 cycling tiles + QR pop-up; auto-redirects to active event|
 | GET    | `/photo/<path:filename>`| Single-photo detail page with download button                       |
 
 Both `/gallery` and `/live-show` accept `?event=evt_abc123` and `?date=YYYY-MM-DD`
@@ -333,17 +333,24 @@ survive Pi reboots.
 
 ## Live Show Page (`/live-show`)
 
-Full-screen 3×2 grid (desktop) / 2×3 (tablet/mobile). Grid is sized to fit
-exactly within the viewport — no scrolling. Powered by `gallery.js`.
+`live-show.html` + `live-show.css` + `live-show.js` (no Bootstrap; `main.css` theme
+and `gallery.css` decoration palette supply the colours). Fits the viewport, no scrolling.
 
-- **Slot 0** (top-left): always the most recent photo. Polls every 3 s, updates
-  with a 1.2 s fade on new capture.
-- **Slots 1–5**: cycle through all photos in batches of 5, advancing every 15 s.
-- **QR code**: fixed bottom-right on large screens (≥ 768 px); fixed
-  bottom-centre on mobile with padding reserved so the grid isn't hidden behind it.
-- **Event filter**: `?event=evt_abc123` in the URL restricts all photos to that event.
-  `gallery.js` reads `URL_EVENT` from `window.location.search` and passes it to
-  `/api/photos?event=`. When an active event exists the route auto-redirects.
+- **Layout:** slim top bar (event label, **QR code** button, pulsing LIVE pill, photo
+  count) · large "Latest" photo (slot 0) · 2×2 cycling tiles. The QR button opens a
+  pop-up of `/qr-image` (tap / Esc / 60 s closes); only rendered when there's a QR.
+  Portrait / ≤ 1000 px: latest on top, 4 tiles in a row.
+  Phones (≤ 640 px, i.e. guests who scanned the QR): no QR button, 2×2 tiles and a
+  "Download your photos" button → `/gallery?event=`.
+- **Slot 0:** newest photo, polled every 3 s; on a new capture it fades in with an
+  accent glow and a "Latest · 2 min ago" badge (JS pins it to the photo corner).
+- **Tiles:** cycle through the rest in batches (one per tile), every 15 s; with
+  too few photos the spare tiles show a dashed "Your photo here" placeholder.
+  Tile count comes from the DOM (`#photo-grid .slot`), so adding a slot just works.
+- Clicking a photo opens `SHARE_SITE_URL/?f=…`, or `/photo/<file>` if unset.
+- Kiosk: nav links + fullscreen button and the cursor hide after 3 s without mouse movement.
+- **Event filter**: `?event=evt_abc123` (or `?date=`) is passed to `/api/photos`.
+  When an active event exists and no filter is given, the route auto-redirects.
 
 ## Gallery Page (`/gallery`)
 
@@ -369,6 +376,9 @@ time, selected by `body[data-screen]`.
   `start_background`, else `start_screen.json` default; theme-colour glow if none),
   "Tap anywhere to start". Re-checked every 30 s and on each return to start.
   Tapping enters fullscreen + requests a screen wake lock.
+  Bottom-right links (`.start-links`, taps don't start the flow): **Live show**
+  (`/live-show`, new tab) and **QR code** (pop-up of `/qr-image`; 204 → "no QR code yet"
+  message; tap / Esc / 60 s closes).
 - **Background:** tiles from `/api/booth-backgrounds` — only the (max 3) backgrounds
   ticked in Admin → Booth Backgrounds. 0 ticked → picker skipped, no background;
   1 ticked → picker skipped, that one used; 2–3 → picker shown.
@@ -437,12 +447,12 @@ photobooth/               ← repo root
 │   │   ├── admin.css         Admin page styles (incl. event record rows)
 │   │   ├── gallery.css       Event theme palettes (gallery, live show, photo page)
 │   │   ├── gallery-page.css  Gallery page layout: grid, lightbox, selection, dialog
-│   │   └── live-show.css     Full-screen layout + QR overlay
+│   │   └── live-show.css     Live-show layout: top bar, photo wall, QR pop-up
 │   ├── js/
 │   │   ├── booth.js          Guest step flow: screens, countdown, retake, share (/)
 │   │   ├── index.js          Classic page capture flow (/classic)
 │   │   ├── admin.js          Settings save/load, event management, background upload
-│   │   ├── gallery.js        Live-show polling + slideshow logic (reads ?event= / ?date=)
+│   │   ├── live-show.js      Live-show polling, cycling tiles, kiosk idle (reads ?event= / ?date=)
 │   │   └── gallery-page.js   Gallery lightbox, selection mode, bulk delete
 │   ├── backgrounds/          Uploaded background images
 │   └── qr_codes/             Generated QR PNGs (gitignored)

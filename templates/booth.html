@@ -31,7 +31,28 @@
     <h1 class="attract-title">{{ img_label or 'Photobooth' }}</h1>
     <div class="attract-cta">Tap anywhere to start</div>
   </div>
+  <!-- Bottom-right links (taps here don't start the booth) -->
+  <nav class="start-links" id="start-links" aria-label="More">
+    <a class="start-link" href="{{ url_for('live_show') }}" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 17v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Live show
+    </a>
+    <button class="start-link" type="button" id="qr-open">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" fill="currentColor"/></svg>
+      QR code
+    </button>
+  </nav>
 </section>
+
+<!-- QR code pop-up (opened from the start screen) -->
+<div class="qr-overlay" id="qr-overlay" role="dialog" aria-modal="true" aria-label="QR code" hidden>
+  <div class="qr-card">
+    <img id="qr-overlay-img" alt="QR code">
+    <div class="qr-empty" id="qr-overlay-empty" hidden>No QR code yet — activate an event or set a QR link in admin.</div>
+    <div class="qr-caption">Scan to see all the photos</div>
+    <div class="qr-close-hint">Tap anywhere to close</div>
+  </div>
+</div>
 
 <!-- ── 1b. Green screen or regular? (removal mode "Let user choose") ──── -->
 <section id="screen-mode" class="screen" aria-label="Choose photo type">

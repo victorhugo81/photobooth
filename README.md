@@ -13,7 +13,7 @@ a real-time live show on a second screen.
 - **Photo frame themes** — Classic polaroid (script label + date), Birthday, Vintage
 - **Events** — create, edit and switch between named events (e.g. "Smith Wedding"); photos are tagged to the active event, and each event has its own private link, photo label, start screen and backgrounds
 - **Gallery** — clean photo grid with a full-screen viewer; admins can select photos or delete all of an event's photos in one go
-- **Live Show page** — full-screen 3×2 grid for a second screen, auto-cycles with new photos
+- **Live Show page** — full-screen photo wall for a TV: newest photo large, others cycling, QR code button; phone-friendly for guests
 - **QR code** — shown after each capture and on the Live Show page; links to the active event
 - **Cloudflare R2 upload** — photos stored in the cloud, with a local-only mode and one-click bulk upload for later
 - **Decorative event themes** — 10 colour palettes for Christmas, Wedding, Halloween, etc.

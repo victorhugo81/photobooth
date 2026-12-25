@@ -295,32 +295,6 @@ body.event-fourth_of_july {
   50%       { transform: translateY(-6px) rotate(4deg);  }
 }
 
-/* ── Section heading ── */
-.section-heading {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 0.85rem;
-  letter-spacing: 0.3em;
-  color: var(--muted);
-}
-
-/* ── Count badge ── */
-#photo-count {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 0.75rem;
-  font-style: italic;
-  color: var(--muted);
-}
-
-/* ── Column: elevate on hover so card isn't clipped by siblings ── */
-.col {
-  position: relative;
-  transition: z-index 0s 0.25s, opacity 1.2s ease;
-}
-.col:hover {
-  z-index: 20;
-  transition: z-index 0s, opacity 1.2s ease;
-}
-
 /* ── Scrapbook photo card ── */
 .photo-card {
   display: block;

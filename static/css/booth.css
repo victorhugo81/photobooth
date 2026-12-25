@@ -234,6 +234,79 @@ body[data-screen="thanks"]     #screen-thanks { display: flex; }
   50%      { transform: scale(1.05); box-shadow: 0 10px 40px rgba(0,0,0,0.55); }
 }
 
+/* Bottom-right links: live show + QR code */
+.start-links {
+  position: absolute;
+  right: clamp(0.75rem, 2vw, 1.5rem);
+  bottom: clamp(0.75rem, 2vw, 1.5rem);
+  display: flex;
+  gap: 0.6rem;
+  z-index: 2;
+}
+.start-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(0,0,0,0.45);
+  color: #fff;
+  font: 600 0.95rem/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, color 0.15s;
+}
+.start-link:hover { border-color: var(--accent); color: var(--accent); }
+.start-link svg { width: 20px; height: 20px; }
+
+.qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.75);
+  backdrop-filter: blur(8px);
+  animation: screen-in 0.25s ease-out both;
+  cursor: pointer;
+}
+.qr-overlay[hidden] { display: none; }
+.qr-card {
+  background: #fff;
+  color: #111;
+  border-radius: 20px;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  max-width: 90vw;
+}
+.qr-card img {
+  display: block;
+  width: min(60vmin, 420px);
+  height: auto;
+  image-rendering: pixelated;
+}
+.qr-card img[hidden] { display: none; }
+.qr-empty {
+  width: min(60vmin, 420px);
+  padding: 3rem 1rem;
+  font: 500 1.1rem/1.4 system-ui, sans-serif;
+  color: #555;
+}
+.qr-empty[hidden] { display: none; }
+.qr-caption {
+  margin-top: 1rem;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: 0.08em;
+}
+.qr-close-hint { font: 0.9rem system-ui, sans-serif; color: #777; margin-top: 0.25rem; }
+
 /* Hidden operator corner (top-left) — start screen only, so it never covers
    the Back button on the step screens */
 #admin-corner { display: none; }

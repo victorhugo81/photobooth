@@ -3,79 +3,93 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Live Show — Photobooth</title>
+  <title>{{ img_label }} — Live Show</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Pacifico&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pacifico&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/gallery.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/live-show.css') }}">
 </head>
-<body class="event-{{ event }} theme-{{ ui_theme }}{% if qr_url %} has-qr{% endif %}">
+{% set _icons = {
+  'default':        '📷',
+  'christmas':      '🎄',
+  'birthday':       '🎂',
+  'graduation':     '🎓',
+  'wedding':        '💐',
+  'girls_birthday': '🎀',
+  'boys_birthday':  '🚀',
+  'new_years':      '🎆',
+  'halloween':      '🎃',
+  'fourth_of_july': '🎇'
+} %}
+{% set gallery_url = '/gallery' ~ ('?event=' ~ event_id if event_id else '') %}
+<body class="live event-{{ event }} theme-{{ ui_theme }}{% if qr_url %} has-qr{% endif %}">
 
-<header class="site-header">
-  {% set _icons = {
-    'default':        '📷',
-    'christmas':      '🎄',
-    'birthday':       '🎂',
-    'graduation':     '🎓',
-    'wedding':        '💐',
-    'girls_birthday': '🎀',
-    'boys_birthday':  '🚀',
-    'new_years':      '🎆',
-    'halloween':      '🎃',
-    'fourth_of_july': '🎇'
-  } %}
-  {% set _icon = _icons.get(event, '📷') %}
-  <div class="film-line"></div>
-  <div class="site-title">
-    <span class="title-icon">{{ _icon }}</span>
-    {{ img_label }}
-    <span class="title-icon">{{ _icon }}</span>
+<div class="stage-glow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon" aria-hidden="true">{{ _icons.get(event, '📷') }}</span>
+    <h1 class="brand-title">{{ img_label }}</h1>
   </div>
-  <div class="film-line bottom"></div>
-
-  <div class="header-actions">
-    <a href="/gallery{% if event_id %}?event={{ event_id }}{% endif %}">Gallery</a>
-    <a href="/">← Photobooth</a>
+  <div class="topbar-right">
+    <nav class="topbar-nav" aria-label="Pages">
+      <a href="{{ gallery_url }}">Gallery</a>
+      <a href="/">Photobooth</a>
+      <button type="button" id="fullscreen-btn" aria-label="Full screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+    {% if qr_url %}
+    <button type="button" class="qr-link" id="qr-open">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" fill="currentColor"/></svg>
+      QR code
+    </button>
+    {% endif %}
+    <span class="live-pill"><span class="live-dot"></span>Live</span>
+    <span class="count-pill" id="photo-count"></span>
   </div>
 </header>
 
-<div class="container">
+<main class="stage">
+  <!-- No photos yet -->
+  <section class="empty" id="live-empty" hidden>
+    <div class="empty-ring" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M22 14l-4 6H10a4 4 0 0 0-4 4v26a4 4 0 0 0 4 4h44a4 4 0 0 0 4-4V24a4 4 0 0 0-4-4h-8l-4-6H22z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="32" cy="36" r="10" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>
+    </div>
+    <h2 class="empty-title">Strike a pose!</h2>
+    <p class="empty-sub">Photos from the booth will appear here the moment they're taken</p>
+  </section>
 
-  <div class="d-flex align-items-center justify-content-between mt-3 mb-2">
-    <span class="section-heading">Live Display</span>
-    <span id="photo-count" class="section-count"></span>
+  <!-- Slot 0 = latest photo (large); the rest cycle -->
+  <section class="wall" id="photo-grid" aria-live="polite">
+    <div class="slot slot-hero" id="slot-0"></div>
+    <div class="slot" id="slot-1"></div>
+    <div class="slot" id="slot-2"></div>
+    <div class="slot" id="slot-3"></div>
+    <div class="slot" id="slot-4"></div>
+  </section>
+
+</main>
+
+{% if qr_url %}
+<!-- QR code pop-up (opened from the top bar) -->
+<div class="qr-overlay" id="qr-overlay" role="dialog" aria-modal="true" aria-label="QR code" hidden>
+  <div class="qr-card">
+    <img id="qr-overlay-img" alt="QR code to this event's photos">
+    <div class="qr-caption">Scan to get your photos</div>
+    <div class="qr-hint">Tap anywhere to close</div>
   </div>
-
-  <div id="live-empty" hidden>
-    <div class="live-empty-icon">📸</div>
-    <div class="live-empty-title">Strike a pose!</div>
-    <div class="live-empty-sub">Your photos will appear here</div>
-  </div>
-
-  <div id="photo-grid">
-    <div class="col" id="slot-0"></div>
-    <div class="col" id="slot-1"></div>
-    <div class="col" id="slot-2"></div>
-    <div class="col" id="slot-3"></div>
-    <div class="col" id="slot-4"></div>
-    <div class="col" id="slot-5"></div>
-  </div>
-
-  {% if qr_url %}
-  <div class="qr-box">
-    <img src="/qr-image" alt="QR Code" class="qr-img">
-    <p class="qr-label">Scan to get your photos</p>
-  </div>
-  {% endif %}
-
 </div>
+{% endif %}
+
+<!-- Phones (guests who scanned the QR): a clear way to download -->
+<a class="mobile-cta" href="{{ gallery_url }}">Download your photos</a>
 
 <script>
   const SHARE_SITE_URL = "{{ share_site_url }}";
 </script>
-<script src="{{ url_for('static', filename='js/gallery.js') }}"></script>
+<script src="{{ url_for('static', filename='js/live-show.js') }}"></script>
 </body>
 </html>

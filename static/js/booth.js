@@ -427,6 +427,33 @@
     }
   });
 
+  // ── Start-screen links: live show + QR code pop-up ──────────────────────
+  // Taps on the links must not count as "tap anywhere to start".
+  $('start-links').addEventListener('click', function (e) { e.stopPropagation(); });
+
+  var qrOverlay = $('qr-overlay');
+  var qrTimer = null;
+  function openQr() {
+    var img = $('qr-overlay-img');
+    img.hidden = false;
+    $('qr-overlay-empty').hidden = true;
+    // /qr-image answers 204 (no image) when there's no event and no QR link
+    img.onerror = function () { img.hidden = true; $('qr-overlay-empty').hidden = false; };
+    img.src = '/qr-image?t=' + Date.now();
+    qrOverlay.hidden = false;
+    clearTimeout(qrTimer);
+    qrTimer = setTimeout(closeQr, 60000);
+  }
+  function closeQr() {
+    clearTimeout(qrTimer);
+    qrOverlay.hidden = true;
+  }
+  $('qr-open').addEventListener('click', openQr);
+  qrOverlay.addEventListener('click', closeQr);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !qrOverlay.hidden) closeQr();
+  });
+
   // ── Hidden operator access: 4 taps in the top-left corner within 2 s ────
   (function () {
     var taps = [];
