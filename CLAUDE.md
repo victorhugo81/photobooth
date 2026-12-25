@@ -80,7 +80,7 @@ redirect automatically to include `?event=<active-id>`.
 | POST   | `/api/online-access`            | Enable/disable cloud upload (`{"enabled": true/false}`)          |
 | POST   | `/api/bulk-upload`              | Upload all local photos to R2                                    |
 | GET    | `/api/removal-mode`             | Get background removal mode + rembg availability                 |
-| POST   | `/api/removal-mode`             | Set removal mode (`{"mode": "greenscreen" \| "ai"}`)             |
+| POST   | `/api/removal-mode`             | Set removal mode (`{"mode": "greenscreen" \| "ai" \| "regular"}`) |
 | GET    | `/api/env`                      | Read current `.env` values (all editable keys)                   |
 | POST   | `/api/env`                      | Write key/value pairs to `.env` and reload                       |
 | GET    | `/qr-image`                     | Serve QR code as PNG; encodes event link when event is active    |
@@ -219,6 +219,7 @@ Set in Admin → Booth → **Background removal** (applies to all captures).
 |---------------|--------------------------------------------------------|
 | `greenscreen` | OpenCV HSV chroma-key — requires a physical green screen |
 | `ai`          | rembg U2Net model — works on any background, slower   |
+| `regular`     | No removal — photo kept as taken; the booth skips the background picker (`/api/booth-backgrounds` returns `removal_mode`) and `/capture` ignores any `background` |
 
 If `ai` is selected but rembg is unavailable, the app falls back to `greenscreen`
 automatically at capture time.

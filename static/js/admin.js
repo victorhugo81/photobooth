@@ -259,44 +259,39 @@ async function loadRemovalMode() {
   } catch (_) {}
 }
 
+const REMOVAL_LABELS = { greenscreen: 'Green screen', ai: 'AI remove', regular: 'Regular image' };
+
 function setRemovalModeUI(mode, rembgAvail) {
+  document.getElementById('removal-regular-btn').classList.toggle('active', mode === 'regular');
   document.getElementById('removal-greenscreen-btn').classList.toggle('active', mode === 'greenscreen');
   const aiBtn = document.getElementById('removal-ai-btn');
   aiBtn.classList.toggle('active', mode === 'ai');
-  aiBtn.disabled = !rembgAvail;
-  aiBtn.title = rembgAvail ? '' : 'rembg not installed';
+  if (rembgAvail !== undefined) {
+    aiBtn.disabled = !rembgAvail;
+    aiBtn.title = rembgAvail ? '' : 'rembg not installed';
+  }
   const status = document.getElementById('removal-mode-status');
-  if (mode === 'ai' && !rembgAvail) {
+  if (mode === 'ai' && aiBtn.disabled) {
     status.textContent = 'AI unavailable';
     status.classList.add('warn');
   } else {
-    status.textContent = mode === 'ai' ? 'AI mode' : 'Green screen';
+    status.textContent = REMOVAL_LABELS[mode] || mode;
     status.classList.remove('warn');
   }
 }
 
-document.getElementById('removal-greenscreen-btn').addEventListener('click', async () => {
-  try {
-    const resp = await fetch('/api/removal-mode', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'greenscreen' }),
-    });
-    if (resp.ok) { setRemovalModeUI('greenscreen', true); toast('Green Screen mode set', 'success'); }
-    else toast('Failed to save setting', 'error');
-  } catch (_) { toast('Network error', 'error'); }
-});
-
-document.getElementById('removal-ai-btn').addEventListener('click', async () => {
-  try {
-    const resp = await fetch('/api/removal-mode', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'ai' }),
-    });
-    if (resp.ok) { setRemovalModeUI('ai', true); toast('AI Remove mode set', 'success'); }
-    else toast('Failed to save setting', 'error');
-  } catch (_) { toast('Network error', 'error'); }
+['greenscreen', 'ai', 'regular'].forEach(mode => {
+  document.getElementById(`removal-${mode}-btn`).addEventListener('click', async () => {
+    try {
+      const resp = await fetch('/api/removal-mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+      if (resp.ok) { setRemovalModeUI(mode); toast(`Background removal: ${REMOVAL_LABELS[mode]}`, 'success'); }
+      else toast('Failed to save setting', 'error');
+    } catch (_) { toast('Network error', 'error'); }
+  });
 });
 
 document.getElementById('qr-url-save-btn').addEventListener('click', async () => {
@@ -412,7 +407,7 @@ async function loadEvent() {
 }
 
 function setActiveEvent(event) {
-  document.querySelectorAll('.event-btn').forEach(btn => {
+  document.querySelectorAll('.event-btn[data-event]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.event === event);
   });
 }
@@ -507,7 +502,7 @@ document.getElementById('env-save-btn').addEventListener('click', async () => {
   } catch (_) { toast('Network error', 'error'); }
 });
 
-document.querySelectorAll('.event-btn').forEach(btn => {
+document.querySelectorAll('.event-btn[data-event]').forEach(btn => {
   btn.addEventListener('click', async () => {
     const event = btn.dataset.event;
     try {

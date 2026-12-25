@@ -272,6 +272,10 @@ def _set_online_access(app: Flask, enabled: bool) -> None:
     _sync_to_r2("online_access.json", content)
 
 
+# "regular" = plain photo: no background replacement, booth skips the picker
+_VALID_REMOVAL_MODES = ("greenscreen", "ai", "regular")
+
+
 def _get_removal_mode(app: Flask) -> str:
     try:
         data = json.loads((_data_dir(app) / "removal_mode.json").read_text())
@@ -485,8 +489,12 @@ def create_app() -> Flask:
 
     @app.route("/api/booth-backgrounds", methods=["GET"])
     def get_booth_backgrounds():
-        """Public: only the backgrounds the admin allowed for the booth."""
-        return jsonify(dict(_booth_backgrounds(app), max=_MAX_BOOTH_BACKGROUNDS))
+        """Public: only the backgrounds the admin allowed for the booth.
+
+        removal_mode "regular" → the booth hides the picker (admin still sees the ticks).
+        """
+        return jsonify(dict(_booth_backgrounds(app), max=_MAX_BOOTH_BACKGROUNDS,
+                            removal_mode=_get_removal_mode(app)))
 
     @app.route("/api/booth-backgrounds", methods=["POST"])
     def set_booth_backgrounds():
@@ -1108,7 +1116,7 @@ def create_app() -> Flask:
     def set_removal_mode_route():
         data = request.get_json(silent=True) or {}
         mode = data.get("mode", "greenscreen")
-        if mode not in ("greenscreen", "ai"):
+        if mode not in _VALID_REMOVAL_MODES:
             return jsonify({"error": "Invalid mode"}), 400
         _set_removal_mode(app, mode)
         return jsonify({"mode": mode})
@@ -1217,6 +1225,8 @@ def _run_capture(
     _camera.capture_photo(str(local_path))
 
     # 2. Background replacement (before frame so border sits on top)
+    if removal_mode == "regular":
+        background_id = "none"
     if background_id != "none":
         raw = PILImage.open(str(local_path))
         if removal_mode == "ai":

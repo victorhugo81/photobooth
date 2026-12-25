@@ -139,7 +139,8 @@
     return fetch('/api/booth-backgrounds')
       .then(function (r) { return r.json(); })
       .then(function (res) {
-        var list = (res && res.backgrounds) || [];
+        // Regular image mode → no picker, no background
+        var list = (res && res.removal_mode !== 'regular' && res.backgrounds) || [];
         var key = list.map(function (b) { return b.id; }).join(',');
         if (key === bgListKey) return;       // unchanged → keep current tiles
         bgListKey = key;
