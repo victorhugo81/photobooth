@@ -43,6 +43,36 @@ def download_data_file(filename: str) -> bytes | None:
         return None
 
 
+def iter_r2_object(key: str, chunk_size: int = 256 * 1024):
+    """Yield an R2 object's bytes in chunks. Raises if it can't be read."""
+    bucket = os.environ["R2_BUCKET_NAME"]
+    body = _s3_client().get_object(Bucket=bucket, Key=key)["Body"]
+    try:
+        yield from body.iter_chunks(chunk_size)
+    finally:
+        body.close()
+
+
+def photo_event_tag(key: str) -> str | None:
+    """The event id stored on a photo object by upload_photo(), if any."""
+    bucket = os.environ["R2_BUCKET_NAME"]
+    try:
+        meta = _s3_client().head_object(Bucket=bucket, Key=key).get("Metadata", {})
+        return meta.get("event-id") or None
+    except Exception:
+        return None
+
+
+def list_r2_keys(prefix: str) -> list[str]:
+    """All object keys under *prefix* (paginated). Raises on R2 errors."""
+    bucket = os.environ["R2_BUCKET_NAME"]
+    keys: list[str] = []
+    paginator = _s3_client().get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=bucket, Prefix=prefix):
+        keys.extend(obj["Key"] for obj in page.get("Contents", []))
+    return keys
+
+
 def _s3_client():
     account_id = os.environ["R2_ACCOUNT_ID"]
     return boto3.client(
@@ -73,8 +103,12 @@ def upload_bytes_to_r2(key: str, data: bytes, content_type: str = "application/o
     logger.info("Uploaded to R2: %s", key)
 
 
-def upload_photo(local_path: str, r2_key: str) -> str:
-    """Upload a JPEG file to R2. Returns the public URL."""
+def upload_photo(local_path: str, r2_key: str, event_id: str | None = None) -> str:
+    """Upload a JPEG file to R2. Returns the public URL.
+
+    The event id is stored as object metadata (x-amz-meta-event-id) so a photo
+    can be matched to its event even if it drops out of the event index.
+    """
     bucket = os.environ["R2_BUCKET_NAME"]
     r2_public_url = os.environ["R2_PUBLIC_URL"].rstrip("/")
 
@@ -84,7 +118,8 @@ def upload_photo(local_path: str, r2_key: str) -> str:
             local_path,
             bucket,
             r2_key,
-            ExtraArgs={"ContentType": "image/jpeg"},
+            ExtraArgs={"ContentType": "image/jpeg",
+                       **({"Metadata": {"event-id": event_id}} if event_id else {})},
         )
         public_url = f"{r2_public_url}/{r2_key}"
         logger.info("Uploaded %s → %s", r2_key, public_url)

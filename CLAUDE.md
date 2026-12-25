@@ -33,6 +33,7 @@ a gallery with bulk delete, a single-photo detail page, and a full-screen live-s
 | GET    | `/gallery`              | Photo gallery (24 per page, lightbox; admin: select / delete all); auto-redirects to active event; `?all=1` shows everything |
 | GET    | `/live-show`            | Full-screen live display — latest photo + 4 cycling tiles + QR pop-up; auto-redirects to active event|
 | GET    | `/photo/<path:filename>`| Single-photo detail page with download button                       |
+| GET    | `/gallery/download`     | ZIP of every photo in a scope (`?event=` / `?all=1` / `?date=`; none → active event). Public |
 
 Both `/gallery` and `/live-show` accept `?event=evt_abc123` and `?date=YYYY-MM-DD`
 query parameters. When an event is active and no filter is in the URL, both routes
@@ -213,6 +214,27 @@ Toggled in Admin → Sharing → **Cloud upload**.
   locally via `/photos/<path>`. Use **Sharing → Maintenance → Upload** in
   admin to bulk-push them to R2 later (`POST /api/bulk-upload`).
 
+### Cloud → local sync
+
+Each event's photo list lives in R2 at `data/event_photos/<id>.json`. Photos taken on
+another device (e.g. the Pi) are in R2 but not in this machine's SQLite, so
+`_sync_photos_from_cloud()` (app.py) copies those indexes locally and adds a `Photo`
+row (R2 public URL, timestamp parsed from `photo_YYYYMMDD_HHMMSS.jpg`) for every
+missing key. Runs at startup (all events) and, throttled to once per 30 s per scope,
+when `/gallery?event=` / `?all=1` or `/api/photos?event=` (live show) is requested.
+Add-only: never deletes rows, files or cloud objects. Needs `R2_PUBLIC_URL`.
+
+**Index writes merge with the cloud.** The Pi and other devices write the same
+`event_photos/<id>.json`; `_update_event_index()` re-reads the R2 copy and applies
+only its change (add / remove / rename), so one device no longer drops the other's
+photos (the old code uploaded its whole local copy). Used by capture, delete,
+event edit and *Rebuild index*.
+
+**Orphan recovery** (startup sync only): photos in R2 that no index lists are found
+via a bucket listing. Their event comes from this device's SQLite row, else the
+object's `event-id` metadata (set by `upload_photo()` since this change); known →
+re-added to that event's index, unknown → shown with no event (under *All photos*).
+
 ## Background Removal
 
 Set in Admin → Booth → **Background removal** (applies to all captures).
@@ -356,7 +378,10 @@ and `gallery.css` decoration palette supply the colours). Fits the viewport, no 
 
 `gallery.html` + `gallery-page.css` + `gallery-page.js` (no Bootstrap; `gallery.css`
 still loaded for the decorative event palette). Scope priority: `?event=` > `?all=1`
-> `?date=` > server date filter. Clicking a photo opens a lightbox (←/→, swipe, Esc,
+> `?date=` > server date filter. Lists every photo of the event stored in the cloud, including ones taken on other
+devices (see *Cloud → local sync*). **Download all N** (everyone) → `/gallery/download?<scope>`: streamed ZIP (stored, no
+compression), photos read from local disk, else R2 (`iter_r2_object`), else the public URL;
+a photo that can't be fetched is skipped. Clicking a photo opens a lightbox (←/→, swipe, Esc,
 Download). Admin only: scope dropdown (each event / All photos), hover trash, **Select**
 mode (bottom bar: select all on page, delete selected) and **Delete all N** — deletes
 every photo in the current scope (all pages) via `POST /api/photos/bulk-delete`, which

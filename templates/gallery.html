@@ -65,8 +65,13 @@
       {% endif %}
       <span class="g-count" id="g-count">{{ total }} photo{{ 's' if total != 1 else '' }}</span>
     </div>
-    {% if is_admin and total %}
+    {% if total %}
     <div class="g-toolbar-right">
+      <a class="g-btn g-btn-primary" id="g-download-all" href="/gallery/download{% if _scope_q %}?{{ _scope_q }}{% endif %}" download>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+        Download all {{ total }}
+      </a>
+      {% if is_admin %}
       <button type="button" class="g-btn" id="g-select-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
         Select
@@ -75,6 +80,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
         Delete all {{ total }}
       </button>
+      {% endif %}
     </div>
     {% endif %}
   </div>

@@ -140,6 +140,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .g-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .g-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .g-btn.active { border-color: var(--accent); color: var(--accent); }
+a.g-btn { text-decoration: none; }
+.g-btn-primary { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.g-btn-primary:hover { filter: brightness(1.08); }
 .g-btn-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
 .g-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 12%, var(--paper)); }
 .g-btn-solid, .g-selbar .g-btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }

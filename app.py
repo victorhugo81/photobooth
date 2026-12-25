@@ -4,6 +4,9 @@ import logging
 import os
 import re
 import threading
+import time
+import urllib.request
+import zipfile
 from pathlib import Path
 
 from dotenv import dotenv_values, load_dotenv, set_key
@@ -22,7 +25,11 @@ from backgrounds import (
     delete_background, get_dominant_color, rembg_available, save_background,
 )
 from themes import apply_theme, theme_list
-from uploader import delete_from_r2, download_data_file, update_photos_json, upload_bytes_to_r2, upload_data_file, upload_photo
+from uploader import (
+    delete_from_r2, download_data_file, iter_r2_object, list_r2_keys, photo_event_tag,
+    update_photos_json,
+    upload_bytes_to_r2, upload_data_file, upload_photo,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -169,23 +176,11 @@ def _prune_event_indexes(app: Flask, filenames: set[str]) -> None:
     event_photos_dir = _data_dir(app) / "event_photos"
     for f in event_photos_dir.glob("*.json"):
         try:
-            data = json.loads(f.read_text())
-            photos = data.get("photos", [])
-            kept = [p for p in photos if p not in filenames]
-            if len(kept) == len(photos):
+            photos = json.loads(f.read_text()).get("photos", [])
+            if not filenames.intersection(photos):
                 continue
-            data["photos"] = kept
-            content = json.dumps(data)
-            f.write_text(content)
-            if os.environ.get("R2_ACCOUNT_ID"):
-                try:
-                    upload_bytes_to_r2(
-                        f"data/event_photos/{f.stem}.json",
-                        content.encode(),
-                        "application/json",
-                    )
-                except Exception:
-                    logger.warning("Failed to sync event_photos after delete", exc_info=True)
+            # Merge with the cloud copy so other devices' photos survive
+            _update_event_index(app, f.stem, remove=filenames)
         except Exception:
             logger.warning("Could not update %s while deleting photos", f, exc_info=True)
 
@@ -200,6 +195,65 @@ def _photo_scope_query(session, event_id: str | None, date: str | None):
         start = datetime.datetime(d.year, d.month, d.day)
         return q.filter(Photo.timestamp >= start, Photo.timestamp < start + datetime.timedelta(days=1))
     return q
+
+
+class _ZipStream:
+    """Write-only file object that collects bytes for a streamed response."""
+    def __init__(self):
+        self.chunks: list[bytes] = []
+        self.pos = 0
+
+    def write(self, b) -> int:
+        self.chunks.append(bytes(b))
+        self.pos += len(b)
+        return len(b)
+
+    def tell(self) -> int:
+        return self.pos
+
+    def flush(self) -> None:
+        pass
+
+    def take(self) -> bytes:
+        out, self.chunks = b"".join(self.chunks), []
+        return out
+
+
+def _photo_bytes(app: Flask, photo: dict):
+    """Yield a photo's bytes: local file if present, else R2, else its public URL."""
+    local = safe_photo_path(Path(app.root_path) / "templates" / "photos", photo["filename"])
+    if local is not None and local.exists():
+        with open(local, "rb") as f:
+            while chunk := f.read(256 * 1024):
+                yield chunk
+        return
+    if os.environ.get("R2_ACCOUNT_ID"):
+        yield from iter_r2_object(photo["filename"])
+        return
+    if photo["r2_url"].startswith("http"):
+        with urllib.request.urlopen(photo["r2_url"], timeout=30) as resp:
+            while chunk := resp.read(256 * 1024):
+                yield chunk
+        return
+    raise FileNotFoundError(photo["filename"])
+
+
+def _zip_photos(app: Flask, photos: list[dict]):
+    """Stream a ZIP of *photos* (stored, not compressed — JPEGs don't shrink)."""
+    out = _ZipStream()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zf:
+        for photo in photos:
+            name = Path(photo["filename"]).name
+            try:
+                # Whole photo first, so a failed fetch can't leave a broken entry
+                data = b"".join(_photo_bytes(app, photo))
+            except Exception:
+                logger.warning("Download all: skipped %s", photo["filename"], exc_info=True)
+                continue
+            info = zipfile.ZipInfo(name, date_time=_photo_time_from_key(name).timetuple()[:6])
+            zf.writestr(info, data)
+            yield out.take()
+    yield out.take()
 
 
 def _get_event(app: Flask) -> str:
@@ -443,11 +497,181 @@ def _save_event_photos(app: Flask, event_id: str, data: dict) -> None:
             logger.warning("Failed to sync event_photos/%s.json to R2", event_id, exc_info=True)
 
 
+def _update_event_index(app: Flask, event_id: str, add=(), remove=(),
+                        meta: dict | None = None) -> None:
+    """Change an event's photo index, starting from the cloud copy.
+
+    Several devices (Pi, laptop) write the same index. Each used to upload its
+    whole local copy, silently dropping photos the other device had added, so
+    always re-read R2 first and apply only this change on top of it.
+    """
+    base = None
+    if os.environ.get("R2_ACCOUNT_ID"):
+        raw = download_data_file(f"event_photos/{event_id}.json")
+        if raw:
+            try:
+                base = json.loads(raw)
+            except Exception:
+                base = None
+    if base is None:
+        base = _get_event_photos_data(app, event_id)
+    remove = set(remove)
+    photos = [p for p in base.get("photos", []) if p not in remove]
+    for key in add:
+        if key not in photos:
+            photos.append(key)
+    ev = _event_by_id(app, event_id) or {}
+    base.setdefault("id", event_id)
+    base.setdefault("name", ev.get("name", event_id))
+    base.setdefault("date", ev.get("date", ""))
+    base.update(meta or {})
+    base["photos"] = photos
+    _save_event_photos(app, event_id, base)
+
+
 def _append_to_event_photos(app: Flask, event_id: str, photo_key: str) -> None:
-    data = _get_event_photos_data(app, event_id)
-    if photo_key not in data["photos"]:
-        data["photos"].append(photo_key)
-    _save_event_photos(app, event_id, data)
+    _update_event_index(app, event_id, add=[photo_key])
+
+
+# ------------------------------------------------------------------ #
+# Cloud → local photo sync
+# ------------------------------------------------------------------ #
+# Each event's photo list lives in R2 at data/event_photos/<id>.json. Photos
+# taken on another device (e.g. the Pi) are in R2 but not in this machine's
+# SQLite, so the gallery / live show wouldn't list them. Syncing copies the
+# cloud index locally and adds a Photo row for every key SQLite is missing.
+# It only ever adds — nothing is deleted locally or in the cloud.
+
+_CLOUD_SYNC_SECS = 30                 # min. seconds between syncs of one scope
+_cloud_sync_last: dict[str, float] = {}
+_cloud_sync_lock = threading.Lock()
+
+
+def _photo_time_from_key(key: str) -> datetime.datetime:
+    """photo_YYYYMMDD_HHMMSS.jpg → datetime (falls back to now)."""
+    stem = Path(key).stem                       # photo_20261225_091354
+    try:
+        return datetime.datetime.strptime(stem[len("photo_"):][:15], "%Y%m%d_%H%M%S")
+    except ValueError:
+        return datetime.datetime.now()
+
+
+def _sync_photos_from_cloud(app: Flask, event_id: str | None = None,
+                            force: bool = False) -> int:
+    """Pull event photo indexes from R2 and add missing photos to SQLite.
+
+    event_id=None syncs every event. Throttled per scope unless *force*.
+    Returns the number of photos added. Never raises.
+    """
+    public = os.environ.get("R2_PUBLIC_URL", "").rstrip("/")
+    if not (os.environ.get("R2_ACCOUNT_ID") and public and _Session):
+        return 0
+    scope = event_id or "*"
+    with _cloud_sync_lock:
+        now = time.monotonic()
+        if not force and now - _cloud_sync_last.get(scope, -1e9) < _CLOUD_SYNC_SECS:
+            return 0
+        _cloud_sync_last[scope] = now
+
+    try:
+        if event_id:
+            ids = [event_id]
+        else:
+            ids = sorted({Path(k).stem for k in list_r2_keys("data/event_photos/")
+                          if k.endswith(".json")} | {e["id"] for e in _get_events(app)})
+    except Exception:
+        logger.warning("Cloud sync: could not list event indexes", exc_info=True)
+        return 0
+
+    added = 0
+    indexed: set[str] = set()
+    for eid in ids:
+        raw = download_data_file(f"event_photos/{eid}.json")
+        if not raw:
+            continue
+        try:
+            data = json.loads(raw)
+            keys = [k for k in data.get("photos", []) if isinstance(k, str)]
+        except Exception:
+            logger.warning("Cloud sync: bad index for %s", eid, exc_info=True)
+            continue
+        indexed.update(keys)
+        path = _event_photos_path(app, eid)
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(raw)                    # cloud copy is authoritative
+        if not keys:
+            continue
+        with _Session() as session:
+            existing = {p.filename: p for p in
+                        session.query(Photo).filter(Photo.filename.in_(keys))}
+            for key in keys:
+                row = existing.get(key)
+                if row is None:
+                    session.add(Photo(filename=key, r2_url=f"{public}/{key}",
+                                      timestamp=_photo_time_from_key(key), event_id=eid))
+                    added += 1
+                elif not row.event_id:
+                    row.event_id = eid
+            try:
+                session.commit()
+            except Exception:                    # e.g. a concurrent sync added the same row
+                session.rollback()
+                logger.warning("Cloud sync: commit failed for %s", eid, exc_info=True)
+    if not event_id:
+        added += _recover_orphan_photos(app, public, indexed)
+    if added:
+        logger.info("Cloud sync: added %d photo(s) from R2 (%s)", added, scope)
+    return added
+
+
+_PHOTO_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}/photo_[\w-]+\.jpg$")
+
+
+def _recover_orphan_photos(app: Flask, public: str, indexed: set[str]) -> int:
+    """Find photos in R2 that no event index lists (e.g. dropped by an older
+    version's index overwrites) and make them visible again.
+
+    The event comes from this device's SQLite row, else the object's event-id
+    metadata. Known event → re-added to that event's index; unknown → listed
+    with no event ("All photos"). Returns the number of new SQLite rows.
+    """
+    try:
+        orphans = [k for k in list_r2_keys("") if _PHOTO_KEY_RE.match(k) and k not in indexed]
+    except Exception:
+        logger.warning("Cloud sync: could not list photos for orphan check", exc_info=True)
+        return 0
+    if not orphans:
+        return 0
+    valid = {e["id"] for e in _get_events(app)}
+    by_event: dict[str, list[str]] = {}
+    added = 0
+    with _Session() as session:
+        rows = {p.filename: p for p in session.query(Photo).filter(Photo.filename.in_(orphans))}
+        for key in orphans:
+            row = rows.get(key)
+            eid = (row.event_id if row else None) or photo_event_tag(key)
+            if eid not in valid:
+                eid = None
+            if row is None:
+                session.add(Photo(filename=key, r2_url=f"{public}/{key}",
+                                  timestamp=_photo_time_from_key(key), event_id=eid))
+                added += 1
+            elif eid and not row.event_id:
+                row.event_id = eid
+            if eid:
+                by_event.setdefault(eid, []).append(key)
+        try:
+            session.commit()
+        except Exception:
+            session.rollback()
+            logger.warning("Cloud sync: orphan commit failed", exc_info=True)
+            return 0
+    for eid, keys in by_event.items():
+        _update_event_index(app, eid, add=sorted(keys))
+    untagged = len(orphans) - sum(len(v) for v in by_event.values())
+    logger.info("Cloud sync: %d photo(s) were in no event index — %d re-added to their event, "
+                "%d shown without an event", len(orphans), len(orphans) - untagged, untagged)
+    return added
 
 
 def create_app() -> Flask:
@@ -469,12 +693,15 @@ def create_app() -> Flask:
     # Restore settings from R2 so they survive Pi reboots / redeployments
     _restore_data_from_r2(app)
 
-    # Rebuild photos.json from event_photos files (authoritative source)
-    _rebuild_photos_json(app)
-
     # SQLite via plain SQLAlchemy (works inside and outside request context)
     global _Session
     _Session = init_db(Path(app.root_path) / "photobooth.db")
+
+    # Pull every event's photo list from R2 (photos taken on other devices)
+    _sync_photos_from_cloud(app, force=True)
+
+    # Rebuild photos.json from event_photos files (authoritative source)
+    _rebuild_photos_json(app)
 
     # Start camera background thread
     global _camera
@@ -601,6 +828,9 @@ def create_app() -> Flask:
             pass
         if event_id:
             date_filter = None
+        # Show photos taken on other devices too (throttled R2 check)
+        if event_id or show_all:
+            _sync_photos_from_cloud(app, event_id)
         img_label = _photo_label(app, event_record_dict)
         with _Session() as session:
             q = _photo_scope_query(session, event_id, date_filter)
@@ -626,6 +856,42 @@ def create_app() -> Flask:
                                show_all=show_all,
                                events=_get_events(app) if is_admin() else [],
                                cloud=bool(os.environ.get("R2_ACCOUNT_ID")))
+
+    @app.route("/gallery/download")
+    def gallery_download():
+        """ZIP of every photo in a gallery scope: ?event= / ?all=1 / ?date=."""
+        event_id = request.args.get("event")
+        show_all = request.args.get("all") == "1"
+        date_param = request.args.get("date")
+        if not event_id and not show_all and not date_param:
+            active = _get_active_event(app)
+            event_id = active["id"] if active else None
+        event_rec = _event_by_id(app, event_id) if event_id else None
+        if event_id and not event_rec:
+            return jsonify({"error": "Unknown event"}), 404
+        date_filter = None
+        if not event_rec and not show_all:
+            try:
+                date_filter = date_param or _get_date_filter(app)
+                if date_filter:
+                    datetime.date.fromisoformat(date_filter)
+            except ValueError:
+                return jsonify({"error": "Invalid date"}), 400
+        if event_rec:
+            _sync_photos_from_cloud(app, event_id)
+        with _Session() as session:
+            photos = [p.to_dict() for p in
+                      _photo_scope_query(session, event_id if event_rec else None, date_filter)
+                      .order_by(Photo.timestamp.asc()).all()]
+        if not photos:
+            return jsonify({"error": "No photos to download"}), 404
+        label = event_rec["name"] if event_rec else (date_filter or "all")
+        slug = re.sub(r"[^A-Za-z0-9]+", "-", label).strip("-") or "photos"
+        logger.info("Download all: %d photo(s) as %s-photos.zip", len(photos), slug)
+        return Response(_zip_photos(app, photos), mimetype="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="{slug}-photos.zip"',
+            "Cache-Control": "no-store",
+        })
 
     @app.route("/live-show")
     def live_show():
@@ -770,9 +1036,8 @@ def create_app() -> Flask:
         _save_events(app, events)
         # Keep the per-event photo index (used by the share site) in step.
         if _event_photos_path(app, event_id).exists():
-            idx = _get_event_photos_data(app, event_id)
-            idx["name"], idx["date"] = target["name"], target["date"]
-            _save_event_photos(app, event_id, idx)
+            _update_event_index(app, event_id,
+                                meta={"name": target["name"], "date": target["date"]})
         return jsonify(target)
 
     @app.route("/api/events/<event_id>", methods=["DELETE"])
@@ -870,12 +1135,9 @@ def create_app() -> Flask:
         written = 0
         for event_id, keys in buckets.items():
             ev = events_by_id.get(event_id, {})
-            _save_event_photos(app, event_id, {
-                "id": event_id,
-                "name": ev.get("name", event_id),
-                "date": ev.get("date", ""),
-                "photos": keys,
-            })
+            # Add on top of the cloud index (other devices' photos are kept)
+            _update_event_index(app, event_id, add=keys,
+                                meta={"name": ev.get("name", event_id), "date": ev.get("date", "")})
             written += 1
         total = sum(len(v) for v in buckets.values())
         logger.info("Backfill: wrote %d event photo files (%d photos total)", written, total)
@@ -1120,7 +1382,7 @@ def create_app() -> Flask:
                     failed += 1
                     continue
                 try:
-                    r2_url = upload_photo(str(local_path), photo.filename)
+                    r2_url = upload_photo(str(local_path), photo.filename, photo.event_id)
                     photo.r2_url = r2_url
                     update_photos_json(photo.filename, local_path=local_photos_json)
                     uploaded += 1
@@ -1166,6 +1428,8 @@ def create_app() -> Flask:
         date_param = request.args.get("date")
         # event_id > date param > server-side date filter
         date_filter = None if event_id else (date_param or _get_date_filter(app))
+        if event_id:
+            _sync_photos_from_cloud(app, event_id)   # throttled R2 check
         with _Session() as session:
             q = session.query(Photo)
             if event_id:
@@ -1287,7 +1551,7 @@ def _run_capture(
     upload_error: str | None = None
     if online_access:
         try:
-            r2_url = upload_photo(str(local_path), r2_key)
+            r2_url = upload_photo(str(local_path), r2_key, active_event_id)
             local_photos_json = str(_data_dir(app) / "photos.json")
             update_photos_json(r2_key, local_path=local_photos_json)
         except Exception as exc:
