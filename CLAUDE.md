@@ -31,7 +31,7 @@ a gallery with bulk delete, a single-photo detail page, and a full-screen live-s
 | GET    | `/classic`              | Previous single-page UI — live preview, background picker, capture  |
 | GET    | `/admin`                | Settings — events, label, removal mode, QR URL, online access, theme|
 | GET    | `/gallery`              | Photo gallery (24 per page, lightbox; admin: select / delete all); auto-redirects to active event; `?all=1` shows everything |
-| GET    | `/live-show`            | Full-screen live display — latest photo + 4 cycling tiles + QR pop-up; auto-redirects to active event|
+| GET    | `/live-show`            | Full-screen live display — 3 × 2 photo wall (latest top-left) + QR pop-up; auto-redirects to active event|
 | GET    | `/photo/<path:filename>`| Single-photo detail page with download button                       |
 | GET    | `/gallery/download`     | ZIP of every photo in a scope (`?event=` / `?all=1` / `?date=`; none → active event). Public |
 
@@ -359,10 +359,10 @@ survive Pi reboots.
 and `gallery.css` decoration palette supply the colours). Fits the viewport, no scrolling.
 
 - **Layout:** slim top bar (event label, **QR code** button, pulsing LIVE pill, photo
-  count) · large "Latest" photo (slot 0) · 2×2 cycling tiles. The QR button opens a
+  count) · 3 × 2 photo wall: newest top-left (slot 0, "Latest" badge), 5 cycling. The QR button opens a
   pop-up of `/qr-image` (tap / Esc / 60 s closes); only rendered when there's a QR.
-  Portrait / ≤ 1000 px: latest on top, 4 tiles in a row.
-  Phones (≤ 640 px, i.e. guests who scanned the QR): no QR button, 2×2 tiles and a
+  Portrait / ≤ 1000 px and phones: 2 columns × 3 rows.
+  Phones (≤ 640 px, i.e. guests who scanned the QR): no QR button, and a
   "Download your photos" button → `/gallery?event=`.
 - **Slot 0:** newest photo, polled every 3 s; on a new capture it fades in with an
   accent glow and a "Latest · 2 min ago" badge (JS pins it to the photo corner).
